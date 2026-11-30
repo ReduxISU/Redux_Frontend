@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-test:
-    uses: ReduxISU/Redux_Build_System/.github/workflows/ci.yml@main
+    uses: ReduxISU/Redux_Build_System/.github/workflows/ci.yml@feat/audit-base-npm-dotnet
     secrets: inherit
     with:
       soft: true
