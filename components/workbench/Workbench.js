@@ -102,9 +102,11 @@
 //     #324 (#176): in Reduce, `?reduceTo=` names the target (a chained one too) and `?reduction=`
 //     the reduction when it is not the target's first; a link with them opens Reduce on them.
 //     #174: when the whole link would be longer than lib/permalink.js MAX_PERMALINK_LENGTH, the
-//     instance is left out of it and a note under the instance box says so. The page's Share
-//     button (pages/[problem].js) asks this component for the link (`shareRef`). Opening a link
-//     never runs anything: only the main button starts a compute request (#177).
+//     instance is left out of the address and a note under the instance box says so. The page's
+//     Share button (pages/[problem].js) asks this component for the link (`shareRef`); with it
+//     comes the whole view, which Share saves as a short link when the plain one is too long
+//     (ReduxISU/Redux#844, lib/shortLinks.js). Opening a link, a short one too, never runs
+//     anything: only the main button starts a compute request (#177).
 
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
@@ -124,6 +126,7 @@ import {
 import { useDefaultPicture } from "../../hooks/useDefaultPicture";
 import { useFrameEdits } from "../../hooks/useFrameEdits";
 import useGadgetColorMode from "../../hooks/useGadgetColorMode";
+import { useTagVocabulary } from "../../hooks/useTagVocabulary";
 import { gadgetColorMap, highlightIdsOn, normalizeGadgets } from "../../lib/gadgets";
 import { fitPermalink, permalinkQuery, problemPath } from "../../lib/permalink";
 import { drawsFromRun, requestPicture, requestRunPictures } from "../../lib/pictureRequest";
@@ -164,6 +167,7 @@ import {
 } from "../../lib/redux";
 import { isRandomizedSolver, MAX_SEED, parseSeed } from "../../lib/runSeed";
 import { frameAtPosition, framePosition, RUN_END } from "../../lib/runSteps";
+import { viewFromLink } from "../../lib/shortLinks";
 import ComputeStatus from "../detail/ComputeStatus";
 import { GADGET_PALETTE } from "../pictures/gadgetRings";
 import { pictureStateStyle, statesInFrames } from "../pictures/pictureStates";
@@ -369,6 +373,8 @@ function formatSeconds(milliseconds) {
  */
 export default function Workbench({ problem, shareRef = null }) {
   const router = useRouter();
+  // #354: the backend's tag vocabulary, for every dropdown tag and info card label.
+  const { vocabulary } = useTagVocabulary();
   const solvers = problem.solvers ?? [];
   // Only visualizations this frontend can draw belong in the Visualization Type dropdown.
   const visualizations = useMemo(
@@ -925,19 +931,25 @@ export default function Workbench({ problem, shareRef = null }) {
     reduceToParam && selectedReduction && selectedReduction !== reductionsForTarget[0]
       ? selectedReduction.name
       : null;
-  /** The link to this view for `instanceText`, the instance left out when too long (#174). */
+  /**
+   * The link to this view for `instanceText`, the instance left out when too long (#174), with
+   * the whole view (instance kept) and the page's address without a query, for Share to save as
+   * a short link (#844).
+   */
   function permalinkFor(instanceText) {
-    return fitPermalink({
-      origin: typeof window === "undefined" ? "" : window.location.origin,
-      path: problemPath(problem.name),
-      query: permalinkQuery(router.query, {
-        instance: instanceText !== defaultInstance ? instanceText : null,
-        solver: solverParam,
-        viz: vizParam,
-        reduceTo: reduceToParam,
-        reduction: reductionParam,
-      }),
+    const base = `${typeof window === "undefined" ? "" : window.location.origin}${problemPath(problem.name)}`;
+    const query = permalinkQuery(router.query, {
+      instance: instanceText !== defaultInstance ? instanceText : null,
+      solver: solverParam,
+      viz: vizParam,
+      reduceTo: reduceToParam,
+      reduction: reductionParam,
     });
+    return {
+      ...fitPermalink({ path: base, query }),
+      base,
+      view: viewFromLink(problem.name, query),
+    };
   }
   useEffect(() => {
     const serialized = JSON.stringify([
@@ -970,7 +982,7 @@ export default function Workbench({ problem, shareRef = null }) {
     );
   }, [instanceParam, solverParam, vizParam, reduceToParam, reductionParam, router, problem.name]);
   // #174: whether the instance on screen is too long for a link; the note under the instance
-  // box says so, and the address and the Share button leave it out.
+  // box says so, and the address leaves it out (Share saves a short link instead, #844).
   const linkOmitsInstance = permalinkFor(instance).instanceOmitted;
   // #324: the Share button (pages/[problem].js) asks for the link when pressed, so it gets the
   // instance on screen even inside the address's debounce.
@@ -3318,9 +3330,9 @@ export default function Workbench({ problem, shareRef = null }) {
                   options: solvers.map((solver, index) => ({
                     value: String(index),
                     label: solver.name,
-                    tags: solverTags(solver),
-                    listTags: solverListTags(solver),
-                    card: solverCard(solver),
+                    tags: solverTags(solver, vocabulary),
+                    listTags: solverListTags(solver, vocabulary),
+                    card: solverCard(solver, vocabulary),
                   })),
                   onChange: (value) => setSolverIndex(Number(value)),
                 }
@@ -3338,8 +3350,8 @@ export default function Workbench({ problem, shareRef = null }) {
                       return {
                         value: name,
                         label: name,
-                        tags: targetTags(targetProblem),
-                        card: targetCard(name, targetProblem),
+                        tags: targetTags(targetProblem, vocabulary),
+                        card: targetCard(name, targetProblem, vocabulary),
                       };
                     }),
                     // Then the problems reached through a chain, each naming its route; on a
@@ -3349,8 +3361,8 @@ export default function Workbench({ problem, shareRef = null }) {
                       .map((chain) => ({
                         value: chain.target,
                         label: chainRouteLabel(chain),
-                        tags: targetTags(chain.targetProblem),
-                        card: targetCard(chain.target, chain.targetProblem),
+                        tags: targetTags(chain.targetProblem, vocabulary),
+                        card: targetCard(chain.target, chain.targetProblem, vocabulary),
                         ...(chainsServed()
                           ? {}
                           : { disabled: true, reason: "Chains need a newer Redux backend." }),
@@ -3379,8 +3391,8 @@ export default function Workbench({ problem, shareRef = null }) {
                     options: reductionsForTarget.map((reduction) => ({
                       value: reduction.className,
                       label: reduction.name,
-                      tags: reductionTags(reduction),
-                      card: reductionCard(reduction, problem.name),
+                      tags: reductionTags(reduction, vocabulary),
+                      card: reductionCard(reduction, problem.name, vocabulary),
                     })),
                     onChange: setReductionClassName,
                   }
@@ -3402,9 +3414,9 @@ export default function Workbench({ problem, shareRef = null }) {
                           options: targetSolvers.map((solver) => ({
                             value: solver.className,
                             label: solver.name,
-                            tags: solverTags(solver),
-                            listTags: solverListTags(solver),
-                            card: solverCard(solver),
+                            tags: solverTags(solver, vocabulary),
+                            listTags: solverListTags(solver, vocabulary),
+                            card: solverCard(solver, vocabulary),
                           })),
                           onChange: (className) =>
                             setTargetSolverPicks((picks) => ({

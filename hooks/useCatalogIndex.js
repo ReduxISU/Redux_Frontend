@@ -3,8 +3,8 @@
 // T23 (issue #32). Fetches the whole catalog from the real Redux backend and
 // turns it into the tag data every catalog component reads — same role
 // Redux_GUI's useProblemIndex.js plays there, adapted to this project's
-// 8-facet taxonomy and its real+overlay merge seam (mergeSupplementalTags.js,
-// T22/#31).
+// 8-facet taxonomy. #354: every tag comes from the backend; there is no
+// frontend overlay any more.
 //
 // -----------------------------------------------------------------------
 // Shape contract (read data/fixtures.js's header before changing either side)
@@ -12,12 +12,10 @@
 // Returns `{ index, completeness, loading, error }`. `index` is a
 // `Map<problemName, tags>` where `tags` matches data/fixtures.js's
 // `FixtureProblem.tags` shape exactly, key for key: every facet key from
-// data/taxonomy.js's TAXONOMY array, valued as an array of option keys (or,
-// for computationalModel only, a single option-key string — the one facet
-// that's genuinely single-valued per problem). A value with no known real or
-// overlay value is omitted from its array rather than appearing as a bare
-// "Unclassified" entry, matching fixtures.js's own convention and this
-// issue's done-when. visualizationType is the one exception: its
+// data/taxonomy.js's TAXONOMY array, valued as an array of option keys. A
+// value with no backend value is omitted from its array rather
+// than appearing as a bare "Unclassified" entry, matching fixtures.js's own
+// convention and this issue's done-when. visualizationType is the one exception: its
 // "unclassified" is a real option (a visualization whose picture type this
 // frontend has no label for), shown because that visualization still draws.
 //
@@ -35,33 +33,26 @@
 // (e.g. "Clique", "3SAT", "Deutsch Jozsa"), NOT the raw class/reflection
 // code Navigation/Batch/allProblems itself returns (e.g. "CLIQUE", "SAT3").
 // This deliberately diverges from Redux_GUI's useProblemIndex.js, which
-// keys by the raw code — done here because data/supplementalTags.js's
-// SUPPLEMENTAL_TAGS overlay and data/fixtures.js's sample entries are both
-// keyed by the same display name (confirmed by querying the live production
-// backend directly: all 49 of Navigation/Batch/allProblems's codes' `info[
-// code].problemName` values match SUPPLEMENTAL_TAGS's key list exactly), so
-// keying this Map the same way lets mergeSupplementalTags(problemName, ...)
-// be called with no separate name-translation step.
+// keys by the raw code — done here because the cards, the search and the
+// reachability picker all name problems by display name.
 //
 // -----------------------------------------------------------------------
 // Where each facet's value actually comes from
 // -----------------------------------------------------------------------
-// problemType, computationalModel, complexityClass — resolved by
-// mergeSupplementalTags() (T22/#31), through mergeProblemInfoTags(): prefers
-// a real backend value, falls back to the data/supplementalTags.js overlay,
-// falls back to Unclassified. complexityClass always has a real backend
-// value; problemType does once the backend sends `problemTypes`
-// (ReduxISU/Redux#946, every tag in the list, #299); computationalModel has
-// no backend field yet.
+// problemType, complexityClass — the problem's own `problemTypes` (every tag
+// in the list, #299) and `complexityClass` (quantum classes included), through
+// data/problemTags.js's problemInfoTags(); Unclassified when the backend has
+// none.
 //
 // problemVariant — #299: the Decision / Optimization keys from the problem's
-// own `problemVariants` list (#946), through the same mergeProblemInfoTags().
+// own `problemVariants` list (#946), through the same problemInfoTags().
 // Empty on a backend from before #946, which has no such field.
 //
 // solverType, solverComplexity — aggregated across every solver the problem
 // declares (Navigation/Batch/allSolvers), reading each solver's own
-// Navigation/Batch/allInfo entry (`solverType`, `complexityBucket`) through
-// SOLVER_TYPE_MAP / SOLVER_COMPLEXITY_MAP. #299: every entry of a solver's
+// Navigation/Batch/allInfo entry: `solverTypes` keyed from the backend's own
+// names (backendOptionKeys, the sidebar's keys too), and #354 the solver's
+// `complexityGroup` (ReduxISU/Redux#1103) through the same function. #299: every entry of a solver's
 // `solverTypes` list counts (data/tagList.js), so a Greedy + Approximation
 // solver tags its problem with both.
 //
@@ -84,14 +75,14 @@
 // reduction the problem has TO another problem and one FROM another problem
 // both count toward its own tags (matches fixtures.js's own 3-SAT entry,
 // which unions its reduces-to and reduces-from costs/types the same way).
-// reductionCost reads each edge's `cost` field through REDUCTION_COST_MAP.
+// reductionCost reads each edge's `cost` field through backendOptionKeys.
 //
 // reductionType is written against the shape the live API is expected to
 // have once ReduxISU/Redux#396 merges (ARCHITECTURE.md's 2026-09-01 note:
 // "T23's backend-value translation step should be written against the
 // post-#396 shape... there is no reason to write it against a shape already
 // known to be temporary") — it reads `edge.reductionType` through
-// REDUCTION_TYPE_MAP (#299: every entry of the edge's `reductionTypes` list,
+// backendOptionKeys (#299: every entry of the edge's `reductionTypes` list,
 // via data/tagList.js). Flagged prominently: queried the live production
 // Navigation/Reductions endpoint directly while building this hook, and its
 // edges do not yet carry a reductionType field at all (only className,
@@ -107,15 +98,9 @@
 // endpoint actually grows it. See this task's handback summary.
 
 import { useEffect, useState } from "react";
-import { mergeProblemInfoTags } from "../data/mergeSupplementalTags";
+import { problemInfoTags } from "../data/problemTags";
 import { tagList } from "../data/tagList";
-import {
-  derivePictureTypeOption,
-  REDUCTION_COST_MAP,
-  REDUCTION_TYPE_MAP,
-  SOLVER_COMPLEXITY_MAP,
-  SOLVER_TYPE_MAP,
-} from "../data/taxonomy";
+import { backendOptionKeys, derivePictureTypeOption } from "../data/taxonomy";
 import { problemDisplayName } from "../lib/problemNames";
 import {
   requestAllInfo,
@@ -207,10 +192,7 @@ function buildProblemTags(
   const problemInfo = info[problemCode] ?? {};
   const problemName = problemDisplayName(info, problemCode);
 
-  const { problemType, problemVariant, computationalModel, complexityClass } = mergeProblemInfoTags(
-    problemName,
-    problemInfo,
-  );
+  const { problemType, problemVariant, complexityClass } = problemInfoTags(problemInfo);
 
   // #299: every solver type a solver lists counts toward the problem's tags,
   // not just its first (data/tagList.js).
@@ -218,12 +200,13 @@ function buildProblemTags(
   const solverComplexity = new Set();
   for (const solverClassName of solversByProblem[problemCode] ?? []) {
     const solverInfo = info[solverClassName];
-    for (const typeName of tagList(solverInfo, "solverTypes", "solverType")) {
-      const mappedType = SOLVER_TYPE_MAP[typeName];
-      if (mappedType) solverType.add(mappedType);
+    // Keyed from the backend's own names, the same keys the vocabulary's values get.
+    for (const typeKey of backendOptionKeys(tagList(solverInfo, "solverTypes", "solverType"))) {
+      solverType.add(typeKey);
     }
-    const mappedComplexity = SOLVER_COMPLEXITY_MAP[solverInfo?.complexityBucket];
-    if (mappedComplexity) solverComplexity.add(mappedComplexity);
+    for (const groupKey of backendOptionKeys([solverInfo?.complexityGroup])) {
+      solverComplexity.add(groupKey);
+    }
   }
 
   const visualizationType = new Set();
@@ -239,11 +222,9 @@ function buildProblemTags(
   const reductionCost = new Set();
   const reductionType = new Set();
   for (const edge of reductionEdgesByProblem.get(problemCode) ?? []) {
-    const mappedCost = REDUCTION_COST_MAP[edge.cost];
-    if (mappedCost) reductionCost.add(mappedCost);
-    for (const typeName of tagList(edge, "reductionTypes", "reductionType")) {
-      const mappedType = REDUCTION_TYPE_MAP[typeName];
-      if (mappedType) reductionType.add(mappedType);
+    for (const costKey of backendOptionKeys([edge.cost])) reductionCost.add(costKey);
+    for (const typeKey of backendOptionKeys(tagList(edge, "reductionTypes", "reductionType"))) {
+      reductionType.add(typeKey);
     }
   }
 
@@ -252,7 +233,6 @@ function buildProblemTags(
     tags: {
       problemType,
       problemVariant,
-      computationalModel,
       complexityClass,
       solverType: Array.from(solverType),
       solverComplexity: Array.from(solverComplexity),
@@ -294,8 +274,8 @@ function visualizationPictureType(className, info, visualizationTypesByClassName
  * "Unimplemented", so `hasVisualization` was true on nothing but a
  * registered-but-empty class name. A visualization counts exactly when it
  * gets a Visualization Type chip (visualizationPictureType above), so a card
- * can never show the complete check beside "No visualizations". A solver whose backend-reported type has
- * no entry in SOLVER_TYPE_MAP is still a declared solver for completeness
+ * can never show the complete check beside "No visualizations". A solver whose backend-reported type is
+ * only "Unclassified" is still a declared solver for completeness
  * purposes even though it contributes nothing to `tags` — solvers have no
  * backend-declared "this does nothing" value the way visualizations do, so
  * that part of the original rule still holds.

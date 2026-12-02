@@ -65,7 +65,10 @@
 // workbench shows. The workbench builds that link (lib/permalink.js) and hands this page a way to
 // ask for it (`shareRef`), so the link has the instance on screen even while the address is still
 // catching up with typing.
-//
+// ReduxISU/Redux#844: a short link (`?share={id}`, lib/shortLinks.js) is read back from the Redux
+// server before the workbench mounts, and its view replaces the address, so the workbench restores
+// it the way it restores any link, running nothing by itself (#177). Any other key in a short
+// link is ignored. If it can't be read, a notice says why and the page opens on its defaults.
 // #327: a Back control sits above the title (components/BackButton.js): back in history when the
 // visitor came from another page of this site, else to the problem list.
 
@@ -75,7 +78,7 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import BackButton from "../components/BackButton";
 import ErrorBanner from "../components/ErrorBanner";
 import NavBar from "../components/NavBar";
@@ -88,10 +91,12 @@ import { COLUMN_MAX_WIDTH, COMPACT_MEDIA, PHONE_MEDIA } from "../components/work
 import { InfoButton } from "../components/workbench/TaggedSelect";
 import Workbench from "../components/workbench/Workbench";
 import { PLAYLISTS } from "../data/playlists";
-import { TAXONOMY } from "../data/taxonomy";
+import { optionLabel } from "../data/taxonomy";
 import { useProblemDetail } from "../hooks/useProblemDetail";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import { buildPlaylistStepQuerySuffix, parseCustomPlaylist } from "../lib/playlistQuery";
 import { REDUX_API_BASE_URL } from "../lib/redux";
+import { openFailureText, openShareLink, shareIdFrom } from "../lib/shortLinks";
 
 // #165's reserved slug -- see data/playlists.js's own note.
 const CUSTOM_PLAYLIST_SLUG = "custom";
@@ -146,15 +151,6 @@ function resolvePlaylist(query) {
 // outlined here, since a detail page has no "matched active filter" concept.
 // #299: then the Decision / Optimization variant, the same chips the card shows.
 const BADGE_FACET_KEYS = ["complexityClass", "problemType", "problemVariant"];
-
-const TAXONOMY_BY_KEY = new Map(TAXONOMY.map((facet) => [facet.key, facet]));
-
-function optionLabel(facetKey, optionKey) {
-  const option = TAXONOMY_BY_KEY.get(facetKey)?.options.find((candidate) => {
-    return candidate.key === optionKey;
-  });
-  return option?.label ?? optionKey;
-}
 
 // T29 (#38): `loading` renders a thin indeterminate bar under NavBar --
 // this page's own longstanding "render just the chrome rather than guessing"
@@ -233,9 +229,45 @@ function NotFound() {
 
 export default function ProblemDetail() {
   const router = useRouter();
+  // #354: tag labels come from the backend's tag vocabulary.
+  const { vocabulary } = useTagVocabulary();
   const { problem: routeProblemName } = router.query;
   // #324: the workbench fills this in (useImperativeHandle) with `link()`, the link to share.
   const shareRef = useRef(null);
+
+  // #844: a short link's id, while the address still has one. The workbench waits for it to be
+  // read: it takes its selections from the address when it mounts.
+  const shareId = router.isReady ? shareIdFrom(router.query) : null;
+  // Why the short link didn't open, with the problem it opened on instead: shown while that
+  // problem is on screen. Null when it opened (or there was none).
+  const [shareNotice, setShareNotice] = useState(null);
+  const openedShareRef = useRef(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    // Once per id: React's dev double run, or a new router object, must not read it twice.
+    if (!shareId || openedShareRef.current === shareId) return;
+    openedShareRef.current = shareId;
+    const pathname = router.pathname;
+    const fallback = { problem: router.query.problem };
+    (async () => {
+      let query = fallback;
+      let notice = null;
+      try {
+        query = await openShareLink(REDUX_API_BASE_URL, shareId);
+      } catch (error) {
+        notice = openFailureText(error);
+      }
+      if (!mountedRef.current) return;
+      setShareNotice(notice ? { problem: query.problem, text: notice } : null);
+      await router.replace({ pathname, query }, undefined, { shallow: true });
+    })();
+  }, [shareId, router]);
 
   const { problem, loading, error } = useProblemDetail(
     REDUX_API_BASE_URL,
@@ -247,7 +279,8 @@ export default function ProblemDetail() {
   // rather than guessing in either case, so a fast unknown-name flash never
   // briefly shows the not-found state for a name that's actually valid, and
   // the page never briefly shows a wrong/empty detail view either.
-  if (!router.isReady || loading) {
+  // #844: so does a short link, until its view is read and in the address.
+  if (!router.isReady || loading || shareId) {
     // `loading={router.isReady}`: this branch is only reached when the
     // router isn't ready yet OR the fetch is in flight -- passing
     // router.isReady through means the progress bar shows in exactly the
@@ -311,7 +344,12 @@ export default function ProblemDetail() {
             <Typography variant="h1" component="h1" sx={{ m: 0, overflowWrap: "anywhere" }}>
               {problem.name}
             </Typography>
-            <InfoButton id="problem-info" card={problemCard(problem)} placement="above" inline />
+            <InfoButton
+              id="problem-info"
+              card={problemCard(problem, vocabulary)}
+              placement="above"
+              inline
+            />
             <Box
               component="ul"
               aria-label="Tags"
@@ -323,7 +361,7 @@ export default function ProblemDetail() {
                     <Chip
                       size="small"
                       variant={`${facetKey}Outlined`}
-                      label={optionLabel(facetKey, optionKey)}
+                      label={optionLabel(vocabulary, facetKey, optionKey)}
                     />
                   </Box>
                 )),
@@ -342,6 +380,25 @@ export default function ProblemDetail() {
             </Typography>
           )}
         </Box>
+
+        {shareNotice && shareNotice.problem === routeProblemName && (
+          <Box
+            id="problem-share-notice"
+            role="status"
+            sx={{
+              px: 2,
+              py: 1.5,
+              border: "1px solid",
+              borderColor: "border.main",
+              borderRadius: "8px",
+              backgroundColor: "surface.input",
+              color: "text.primary",
+              fontSize: "0.9375rem",
+            }}
+          >
+            {shareNotice.text}
+          </Box>
+        )}
 
         {playlist && playlistIndex !== -1 && (
           <PlaylistRail

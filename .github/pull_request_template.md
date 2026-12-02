@@ -24,7 +24,8 @@ can be lifted into the published documentation later.
 - [ ] `npm run lint` is clean
 - [ ] `npm run build` is clean
 - [ ] Every interactive element added has a unique `id`
-- [ ] No tag label text is hardcoded in a component — it comes from `data/taxonomy.js`
+- [ ] No tag values, labels or descriptions are hardcoded — they come from the backend's tag vocabulary (`data/taxonomy.js`, `hooks/useTagVocabulary.js`)
+- [ ] No gadget kind names or explanations are hardcoded: they come from the backend's gadget kinds (`hooks/useGadgetKinds.js`)
 - [ ] No deploy or publish step added, and no `[push]` section in `rbs.toml`
 
 ## Testing

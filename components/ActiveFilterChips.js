@@ -20,7 +20,8 @@
 // the chip as a whole, so this builds a plain pill (label + a real `<button>`
 // remove control) instead of reaching for Chip here.
 //
-// Every chip's label text comes from data/taxonomy.js; colors come from
+// Every chip's label and description come from the backend's tag vocabulary
+// (data/taxonomy.js, #354); colors come from
 // components/theme.js's getFacetAccentColor(), the same helper
 // FacetSidebar's group dot and selection badge already use.
 //
@@ -37,22 +38,16 @@
 
 import CloseIcon from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { TAXONOMY } from "../data/taxonomy";
+import { optionDescription, optionLabel, TAXONOMY } from "../data/taxonomy";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import { facetTagSx } from "./theme";
 
-const TAXONOMY_BY_KEY = new Map(TAXONOMY.map((facet) => [facet.key, facet]));
 const REACHABILITY_ACCENT = "magenta"; // a facet color name, resolved by facetTagSx
 
-function optionLabel(facetKey, optionKey) {
-  const option = TAXONOMY_BY_KEY.get(facetKey)?.options.find((candidate) => {
-    return candidate.key === optionKey;
-  });
-  return option?.label ?? optionKey;
-}
-
-function Chip({ label, colorName, removeId, ariaLabel, onRemove }) {
-  return (
+function Chip({ label, description, colorName, removeId, ariaLabel, onRemove }) {
+  const chip = (
     <Box
       sx={{
         display: "flex",
@@ -103,16 +98,28 @@ function Chip({ label, colorName, removeId, ariaLabel, onRemove }) {
       </Box>
     </Box>
   );
+  // #354: the backend's description of the value, on hover or when the remove button has focus.
+  if (!description) return chip;
+  return (
+    <Tooltip title={description} enterDelay={400} arrow describeChild>
+      {chip}
+    </Tooltip>
+  );
 }
 
 function FilterChip({ facet, optionKey, onRemove }) {
+  const { vocabulary } = useTagVocabulary();
   const colorName = facet.accentColor;
-  const label = optionLabel(facet.key, optionKey);
+  // #354: label and description from the backend's tag vocabulary. A value it does not know
+  // (an old shared link) still gets a readable label, so the chip can be removed.
+  const label = optionLabel(vocabulary, facet.key, optionKey);
+  const description = optionDescription(vocabulary, facet.key, optionKey);
   const removeId = `active-filter-chip-${facet.key}-${optionKey}-remove`;
 
   return (
     <Chip
       label={label}
+      description={description}
       colorName={colorName}
       removeId={removeId}
       ariaLabel={`Remove ${label} filter`}

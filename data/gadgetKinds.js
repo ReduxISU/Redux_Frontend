@@ -1,44 +1,26 @@
 // data/gadgetKinds.js
 //
-// #229 stage 4: what the Result panel's Gadgets section calls each kind of gadget, in the
-// order the groups are listed. A reduction's `gadgets` come from the backend
-// (ProblemProvider/reduce), each with a `gadgetKind` from Redux's shared GadgetKind list,
-// serialized as a camelCase string ("bound", "group", "edgeRule", "element", "palette",
-// "orGadget"). The labels and one-line explanations live here, not in the component, so a
-// naming change is a one-file change (the same rule data/taxonomy.js follows for tags).
-//
-// Order and wording follow the workbench mockup (v38): Bounds, Groups, Edge rules, Elements,
-// then Palette and Or-gadget, which only some reductions use. A kind Redux adds later that is
-// not listed here still shows, under OTHER_GADGET_KIND, rather than being dropped.
+// #229 stage 4, #1104: the Result panel's Gadgets section's own wording. A reduction's `gadgets`
+// come from the backend (ProblemProvider/reduce), each with a `gadgetKind` from Redux's shared
+// GadgetKind list, serialized as a camelCase string. What each kind is called, its one-line
+// explanation and the order the groups are listed in are not here: they come from the backend's
+// GET /Navigation/GadgetKinds (ReduxISU/Redux#1104, hooks/useGadgetKinds.js), so this site keeps
+// no copy to drift. This file holds only what the page says around them: the group for a kind
+// the backend's list does not have, the heading used before the list arrives, the row limit and
+// the section's intro.
 
-/** @type {{kind: string, label: string, about: string}[]} */
-export const GADGET_KINDS = [
-  { kind: "bound", label: "Bounds", about: "How the target's number is set." },
-  {
-    kind: "group",
-    label: "Groups",
-    about: "A source piece and every target piece built for it.",
-  },
-  { kind: "edgeRule", label: "Edge rules", about: "Which target edges a source piece gets." },
-  {
-    kind: "element",
-    label: "Elements",
-    about: "One source piece and the one target piece it becomes.",
-  },
-  { kind: "palette", label: "Palette", about: "Fixed helper pieces every target gets." },
-  {
-    kind: "orGadget",
-    label: "Or-gadgets",
-    about: "A small structure that only works when its clause has a true literal.",
-  },
-];
-
-/** The group for a gadget kind this file does not list yet. */
+/** The group for a gadget kind the backend's list does not have (a newer backend's, say). */
 export const OTHER_GADGET_KIND = {
   kind: "other",
   label: "Other",
   about: "Gadgets of a kind this page does not describe yet.",
 };
+
+/**
+ * The one group every gadget goes in while the kinds have not loaded, or could not be loaded.
+ * No explanation: without the backend's list the page does not know what the kinds mean.
+ */
+export const ALL_GADGETS_GROUP = { kind: "all", label: "All gadgets", about: "" };
 
 /** How many rows a group shows before its "Show all n" button. */
 export const GADGET_ROW_LIMIT = 10;

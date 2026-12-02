@@ -87,7 +87,11 @@
 //     encodes, never something a previous local session left behind.
 //   - A plain visit (bare "/", no filter params in the query string) falls
 //     back to this browser's last-saved filters instead of bare defaults,
-//     if any are saved (hasUrlFilterParams/readStoredHomeFilters below).
+//     if any are saved (lib/homeFilters.js's hasUrlFilterParams, and
+//     readStoredHomeFilters below).
+//   - A param for a facet that no longer exists (`?computationalModel=`,
+//     removed by #353) is ignored: an old shared link still opens with its
+//     other filters, and the first URL write below drops the stale param.
 //   - Every filter change writes to both the URL and localStorage, at the
 //     same point and on the same debounce timing (the write effect below),
 //     so the two never drift apart -- either one can serve as "the last
@@ -135,20 +139,29 @@ import ProblemGrid from "../components/ProblemGrid";
 import SearchBar from "../components/SearchBar";
 import StartupSplash from "../components/StartupSplash";
 import { thinScrollbarSx } from "../components/theme";
-import { TAXONOMY } from "../data/taxonomy";
 import { useCatalogFilters } from "../hooks/useCatalogFilters";
 import { useCatalogIndex } from "../hooks/useCatalogIndex";
-import { useEnumCatalog } from "../hooks/useEnumCatalog";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import {
   buildCompareQueryValue,
   MAX_COMPARE_PROBLEMS,
   MIN_COMPARE_PROBLEMS,
 } from "../lib/compareQuery";
+import {
+  buildEmptySelection,
+  hasUrlFilterParams,
+  pruneSelection,
+  queryFromSelection,
+  selectionFromQuery,
+  selectionFromStored,
+  selectionToStored,
+} from "../lib/homeFilters";
 import { REDUX_API_BASE_URL } from "../lib/redux";
 
 // #68: 280 was too narrow -- the longest option labels ("Algebra and Number
-// Theory", "Logical/Functional Models") wrapped to a second line against
-// their checkbox + count. Widened so every option renders on one line.
+// Theory", and Computational Model's "Logical/Functional Models" before #353
+// removed that facet) wrapped to a second line against their checkbox +
+// count. Widened so every option renders on one line.
 const SIDEBAR_WIDTH = 340;
 
 // T28 (#37): below this width the sidebar can't hold a fixed 340px column
@@ -173,14 +186,6 @@ const SIDEBAR_BREAKPOINT = "md";
 // is custom code here, just configuration.
 const FILTERS_DRAWER_ID = "home-filters-drawer";
 
-function buildEmptySelection() {
-  const selection = {};
-  for (const facet of TAXONOMY) {
-    selection[facet.key] = new Set();
-  }
-  return selection;
-}
-
 // T59 (#134): the reduction-reachability filter's default mode -- a single
 // direct hop, the narrower of the two readings, matching the more common
 // "what does this reduce to/from" question over the full transitive closure.
@@ -195,82 +200,6 @@ const SEARCH_URL_DEBOUNCE_MS = 400;
 // #154: see this file's header comment above for the full picture.
 const HOME_FILTERS_STORAGE_KEY = "redux-frontend:home-filters";
 const HOME_FILTERS_STORAGE_VERSION = 1;
-
-// #150: `?<facetKey>=a,b,c` -> `{ [facetKey]: Set<optionKey> }`, one entry
-// per taxonomy facet. Unknown facet keys in the URL are ignored (some other
-// param this page doesn't own) and unknown option keys within a known facet
-// are dropped -- a stale or hand-typed link degrades to "that option isn't
-// selected" rather than throwing or selecting something that doesn't exist.
-function selectionFromQuery(query) {
-  const selection = buildEmptySelection();
-  for (const facet of TAXONOMY) {
-    const raw = query[facet.key];
-    if (typeof raw !== "string" || raw === "") continue;
-    const validKeys = new Set(facet.options.map((option) => option.key));
-    const keys = raw.split(",").filter((key) => validKeys.has(key));
-    selection[facet.key] = new Set(keys);
-  }
-  return selection;
-}
-
-// #150: the inverse of selectionFromQuery -- only facets with at least one
-// option selected get an entry, so a fully-cleared filter set contributes
-// nothing to the URL.
-function queryFromSelection(selected) {
-  const entries = {};
-  for (const facet of TAXONOMY) {
-    const keys = Array.from(selected[facet.key] ?? []);
-    if (keys.length > 0) {
-      entries[facet.key] = keys.join(",");
-    }
-  }
-  return entries;
-}
-
-// #154: whether router.query carries any of this page's own filter params,
-// as opposed to being a plain/bare visit. Used only to decide which source
-// -- the URL or localStorage -- supplies the initial filter state below;
-// see this file's header comment for the precedence. Mirrors
-// selectionFromQuery/queryFromSelection's own notion of "empty": a facet
-// key or `q` present but set to "" doesn't count as a real param any more
-// than queryFromSelection would ever write one out.
-function hasUrlFilterParams(query) {
-  if (typeof query.q === "string" && query.q !== "") return true;
-  if (typeof query.reachFrom === "string" && query.reachFrom !== "") return true;
-  return TAXONOMY.some((facet) => typeof query[facet.key] === "string" && query[facet.key] !== "");
-}
-
-// #154: `selected`'s per-facet Sets -> a JSON-serializable shape for
-// localStorage. Same facet-by-facet idea as queryFromSelection above, but as
-// arrays under their own facet key rather than comma-joined strings --
-// JSON already has arrays, so there's no reason to flatten to a string just
-// to parse it back out on the next read.
-function selectionToStored(selected) {
-  const stored = {};
-  for (const facet of TAXONOMY) {
-    stored[facet.key] = Array.from(selected[facet.key] ?? []);
-  }
-  return stored;
-}
-
-// #154: the localStorage equivalent of selectionFromQuery above, and the
-// inverse of selectionToStored -- same defensive shape (an unrecognized
-// facet key is ignored, an unrecognized option key within a known facet is
-// dropped), since a value read back from a previous visit can be just as
-// stale as a hand-typed URL if the taxonomy has changed since it was
-// written.
-function selectionFromStored(storedSelected) {
-  const selection = buildEmptySelection();
-  if (storedSelected === null || typeof storedSelected !== "object") return selection;
-  for (const facet of TAXONOMY) {
-    const raw = storedSelected[facet.key];
-    if (!Array.isArray(raw)) continue;
-    const validKeys = new Set(facet.options.map((option) => option.key));
-    const keys = raw.filter((key) => typeof key === "string" && validKeys.has(key));
-    selection[facet.key] = new Set(keys);
-  }
-  return selection;
-}
 
 // #154: reads this browser's last-saved Home filters. Returns null for
 // "nothing stored", which also covers every way a stored value can fail to
@@ -580,13 +509,9 @@ export default function Home({ serverBootId }) {
 
   const { index, completeness, reductionGraphByName, codeToName, loading, error } =
     useCatalogIndex(REDUX_API_BASE_URL);
-  // Live backend enum member names for the six backend-backed sidebar
-  // facets (data/taxonomy.js's buildOptionsFromBackendNames via
-  // useCatalogFilters's buildFacetOptions) -- a separate hook/fetch from
-  // useCatalogIndex above since it hits six different endpoints
-  // (Navigation/ComplexityClasses etc.) that useCatalogIndex has no other
-  // reason to know about.
-  const enumCatalog = useEnumCatalog(REDUX_API_BASE_URL);
+  // #354: the backend's tag vocabulary, the only source of every filter's
+  // values, labels and descriptions (fetched once in pages/_app.js).
+  const { vocabulary, loading: vocabularyLoading } = useTagVocabulary();
   const { results, facetOptions, matchedTags } = useCatalogFilters(index, {
     selected,
     searchValue,
@@ -594,8 +519,21 @@ export default function Home({ serverBootId }) {
     reductionGraph: reductionGraphByName,
     reachabilitySource,
     reachabilityMode,
-    enumCatalog,
+    vocabulary,
   });
+
+  // A shared link or saved selection keeps its keys until the vocabulary arrives; then any key
+  // the backend doesn't have at all is dropped, so no filter chip names a value that doesn't
+  // exist (lib/homeFilters.js's pruneSelection). Adjusted during render when either changes,
+  // React's pattern for state that follows a changed value
+  // (https://react.dev/learn/you-might-not-need-an-effect), not in an effect: the link's
+  // filters may be applied before or after the vocabulary arrives.
+  const [prunedFor, setPrunedFor] = useState({ vocabulary: null, selection: null });
+  if (prunedFor.vocabulary !== vocabulary || prunedFor.selection !== selected) {
+    const pruned = pruneSelection(selected, vocabulary);
+    setPrunedFor({ vocabulary, selection: pruned });
+    if (pruned !== selected) setSelected(pruned);
+  }
 
   // Sorted, real problem names for the reachability picker's option list --
   // same source of truth ProblemGrid's own cards come from.
@@ -795,6 +733,7 @@ export default function Home({ serverBootId }) {
             onChange={handleFacetChange}
             onClearFilters={handleClearAll}
             loading={loading}
+            vocabularyLoading={vocabularyLoading}
             problemNames={problemNames}
             codeToName={codeToName}
             reachabilitySource={reachabilitySource}
@@ -830,6 +769,7 @@ export default function Home({ serverBootId }) {
                 onChange={handleFacetChange}
                 onClearFilters={handleClearAll}
                 loading={loading}
+                vocabularyLoading={vocabularyLoading}
                 problemNames={problemNames}
                 codeToName={codeToName}
                 reachabilitySource={reachabilitySource}

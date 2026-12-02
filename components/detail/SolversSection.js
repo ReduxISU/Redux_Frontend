@@ -80,7 +80,7 @@ import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TAXONOMY } from "../../data/taxonomy";
+import { facetByKey, optionLabel } from "../../data/taxonomy";
 import {
   COMPUTE_CANCELLED,
   COMPUTE_DONE,
@@ -88,6 +88,7 @@ import {
   COMPUTE_RUNNING,
   useComputeRequest,
 } from "../../hooks/useComputeRequest";
+import { useTagVocabulary } from "../../hooks/useTagVocabulary";
 import { REDUX_API_BASE_URL, requestSolvedInstance } from "../../lib/redux";
 import { facetTagSx, thinScrollbarSx } from "../theme";
 import ComputeStatus from "./ComputeStatus";
@@ -103,23 +104,18 @@ const RAIL_MAX_HEIGHT = 320;
 // exactly that pattern otherwise).
 const EMPTY_SOLVERS = [];
 
-const TAXONOMY_BY_KEY = new Map(TAXONOMY.map((facet) => [facet.key, facet]));
-
-function optionLabel(facetKey, optionKey) {
-  const option = TAXONOMY_BY_KEY.get(facetKey)?.options.find(
-    (candidate) => candidate.key === optionKey,
-  );
-  return option?.label ?? optionKey;
-}
-
 // Deliberately not the theme.js `solverComplexityOutlined`/`Filled` Chip
 // variant (#70) -- this badge is a static declared-complexity label on the
 // Problem Detail page, not a filterable card tag, so it stays the same
 // plain-pill pattern components/ActiveFilterChips.js already uses for its
 // facet-colored chips.
-function ComplexityBucketBadge({ bucketKey }) {
-  const facet = TAXONOMY_BY_KEY.get("solverComplexity");
-  const accentColor = facet?.accentColor;
+//
+// #354: the solver's running-time group (`complexityGroup`, ReduxISU/Redux#1103), labelled from
+// the backend's vocabulary. Nothing is drawn for a solver with no group.
+function ComplexityGroupBadge({ groupKey }) {
+  const { vocabulary } = useTagVocabulary();
+  if (!groupKey) return null;
+  const accentColor = facetByKey("solverComplexity")?.accentColor;
   return (
     <Box
       component="span"
@@ -134,7 +130,7 @@ function ComplexityBucketBadge({ bucketKey }) {
         fontWeight: 700,
       }}
     >
-      {optionLabel("solverComplexity", bucketKey)}
+      {optionLabel(vocabulary, "solverComplexity", groupKey)}
     </Box>
   );
 }
@@ -205,6 +201,7 @@ export default function SolversSection({
 }) {
   const solvers = problem.solvers ?? EMPTY_SOLVERS;
   const router = useRouter();
+  const { vocabulary } = useTagVocabulary();
   // #150 follow-up: seeded from the URL on this component's first mount
   // only -- see this file's own #150 header comment above.
   const [selectedIndex, setSelectedIndex] = useState(() =>
@@ -456,7 +453,7 @@ export default function SolversSection({
                             key={typeKey}
                             size="small"
                             variant="solverTypeOutlined"
-                            label={optionLabel("solverType", typeKey)}
+                            label={optionLabel(vocabulary, "solverType", typeKey)}
                           />
                         ))}
                       </Box>
@@ -478,7 +475,7 @@ export default function SolversSection({
                   {selected.name}
                 </Typography>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                  <ComplexityBucketBadge bucketKey={selected.complexityBucket} />
+                  <ComplexityGroupBadge groupKey={selected.complexityGroup} />
                   {selected.bigO && (
                     <Typography variant="mono" sx={{ color: "text.secondary" }}>
                       {selected.bigO}

@@ -178,3 +178,80 @@ test("a visualization type the site has no label for still shows, as Unclassifie
   );
   expect(unclassified?.count).toBe(catalogSize);
 });
+
+// #354: every filter value, label and description comes from the backend's tag vocabulary.
+test("the filters show the backend's values and labels, only ones in use, with descriptions", async ({
+  page,
+}) => {
+  const vocabularyResponse = page.waitForResponse(
+    /\/api\/redux\/Navigation\/TagVocabulary(?=\?|$)/,
+  );
+  await gotoHomeAndWaitForLoad(page, { expect });
+  const vocabulary = await (await vocabularyResponse).json();
+
+  const options = await readFacetOptions(page);
+  expect(options.length).toBeGreaterThan(0);
+  // No "(0)" option: a value nothing is tagged with yet is left off, not shown as "none exist".
+  expect(options.filter((option) => option.count === 0)).toEqual([]);
+
+  // Solver Complexity reads each solver's complexityGroup, labelled from the vocabulary.
+  const groupLabels = new Map(vocabulary.complexityGroup.map((value) => [value.label, value]));
+  await expandFacetGroup(page, "solverComplexity");
+  const complexityOptions = options.filter((option) => option.facetKey === "solverComplexity");
+  expect(complexityOptions.length).toBeGreaterThan(0);
+  for (const option of complexityOptions) {
+    const label = page.locator(`label:has(#${option.id})`);
+    const text = (await label.textContent()) ?? "";
+    const name = text.replace(/\s*\(\d+\)[\s\S]*$/, "").trim();
+    expect(groupLabels.has(name), `"${name}" is a ComplexityGroup label`).toBe(true);
+    // The description is the checkbox's accessible description.
+    const describedBy = await page.locator(`#${option.id}`).getAttribute("aria-describedby");
+    await expect(page.locator(`#${describedBy}`)).toHaveText(groupLabels.get(name).description);
+  }
+
+  // The Complexity Class group headings come from the vocabulary's groups.
+  await expandFacetGroup(page, "complexityClass");
+  await expect(page.locator("#facet-complexityClass-group-Classical")).toBeVisible();
+});
+
+test("a shared link's filter that matches nothing still shows and can be removed", async ({
+  page,
+}) => {
+  // A value the backend lists that no problem has yet, read off the live page (none written as a
+  // literal: which values are in use changes as the catalog grows).
+  const vocabularyResponse = page.waitForResponse(
+    /\/api\/redux\/Navigation\/TagVocabulary(?=\?|$)/,
+  );
+  await gotoHomeAndWaitForLoad(page, { expect });
+  const vocabulary = await (await vocabularyResponse).json();
+  const offered = new Set((await readFacetOptions(page)).map((option) => option.id));
+  const facetVocabulary = { solverType: "solverType", solverComplexity: "complexityGroup" };
+  let unused = null;
+  for (const [facetKey, vocabularyKey] of Object.entries(facetVocabulary)) {
+    for (const { name } of vocabulary[vocabularyKey]) {
+      const key = name.charAt(0).toLowerCase() + name.slice(1);
+      if (!offered.has(`facet-${facetKey}-option-${key}`)) unused ??= { facetKey, key };
+    }
+  }
+  test.skip(!unused, "every Solver Type and Solver Complexity value is in use");
+
+  await gotoHomeAndWaitForLoad(page, {
+    expect,
+    path: `/?${unused.facetKey}=${unused.key},noSuchValue`,
+  });
+  // Not in the backend's vocabulary at all: dropped once the vocabulary arrives.
+  await expect(
+    page.locator(`#active-filter-chip-${unused.facetKey}-noSuchValue-remove`),
+  ).toHaveCount(0);
+  // In the vocabulary but matching nothing: still shown, at (0), so it can be removed.
+  await expect(page.locator("#home-result-count")).toHaveText(/^0 /);
+  await expandFacetGroup(page, unused.facetKey);
+  const checkbox = page.locator(`#facet-${unused.facetKey}-option-${unused.key}`);
+  await expect(checkbox).toBeChecked();
+  await expect(checkbox).toHaveAttribute("data-count", "0");
+  const remove = page.locator(`#active-filter-chip-${unused.facetKey}-${unused.key}-remove`);
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await expect(checkbox).toHaveCount(0);
+});
