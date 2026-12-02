@@ -214,6 +214,8 @@ import {
 const PROBLEM = "DFA Acceptance";
 const TABLE_VIZ = "DFATableVisualization";
 const AUTOMATON_VIZ = "DFAVisualization";
+/** #359: DFA opens on its declared picture, the Automaton, so the Table's tests ask for it. */
+const TABLE_NAME = "Deterministic Finite Automata Table Visualization";
 
 /** A picture type no renderer here draws, for the fallback tests. */
 const UNDRAWN_TYPE = "NotDrawnHere";
@@ -279,7 +281,7 @@ test("a picture type with a renderer is drawn from format=frames, and one withou
   // As on a backend older than pictureType: the frames request is always tried first.
   await setPictureTypes(page, { [TABLE_VIZ]: undefined, [AUTOMATON_VIZ]: undefined });
   const asked = await answerPictures(page);
-  await gotoProblemDetail(page, PROBLEM, { expect });
+  await gotoProblemDetail(page, PROBLEM, { expect, viz: TABLE_NAME });
 
   // The Table type has a renderer: one frames request, drawn by it.
   const picture = page.locator(PICTURE);
@@ -315,7 +317,7 @@ test("before Run a table draws the payload's blank, not the first step's work", 
   const capture = ILP_TABLE_FRAMES_WITH_BLANK;
   await setPictureTypes(page, { [TABLE_VIZ]: "Table" });
   await answerPictures(page, { tableFrames: capture });
-  await gotoProblemDetail(page, PROBLEM, { expect });
+  await gotoProblemDetail(page, PROBLEM, { expect, viz: TABLE_NAME });
   const picture = page.locator(PICTURE);
   await expect(picture).toHaveAttribute("data-picture-type", "Table");
   await expect(page.locator(`${TABLE_PREFIX}-table`)).toHaveAttribute("data-table-shape", "matrix");
@@ -366,7 +368,7 @@ test("the step controls walk a format=frames run, with each step's caption and s
 }) => {
   await setPictureTypes(page, { [TABLE_VIZ]: "Table" });
   const asked = await answerPictures(page);
-  await gotoProblemDetail(page, PROBLEM, { expect });
+  await gotoProblemDetail(page, PROBLEM, { expect, viz: TABLE_NAME });
   await expect(page.locator(PICTURE)).toHaveAttribute("data-picture-type", "Table");
   // Before Run there is no run to caption.
   await expect(page.locator(CAPTION)).toHaveCount(0);
@@ -415,7 +417,7 @@ test("a run opens on its last step, Play there replays from step 1, and the slid
 }) => {
   await setPictureTypes(page, { [TABLE_VIZ]: "Table" });
   await answerPictures(page);
-  await gotoProblemDetail(page, PROBLEM, { expect });
+  await gotoProblemDetail(page, PROBLEM, { expect, viz: TABLE_NAME });
   await expect(page.locator(PICTURE)).toHaveAttribute("data-picture-type", "Table");
   // Before Run the picture is the plain one, with no steps.
   await expect(page.locator("#workbench-steps-position")).toHaveCount(0);
@@ -471,7 +473,7 @@ test("Committed draws apart from Solution, dashed, and has its own Legend entry"
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setPictureTypes(page, { [TABLE_VIZ]: "Table" });
   await answerPictures(page, { tableFrames: handMade });
-  await gotoProblemDetail(page, PROBLEM, { expect });
+  await gotoProblemDetail(page, PROBLEM, { expect, viz: TABLE_NAME });
   // States are a run's, so they show once it runs (before Run the picture is plain).
   await page.locator("#workbench-run").click();
   await expect(page.locator(CAPTION)).toBeVisible();
