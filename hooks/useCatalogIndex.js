@@ -12,12 +12,10 @@
 // Returns `{ index, completeness, loading, error }`. `index` is a
 // `Map<problemName, tags>` where `tags` matches data/fixtures.js's
 // `FixtureProblem.tags` shape exactly, key for key: every facet key from
-// data/taxonomy.js's TAXONOMY array, valued as an array of option keys (or,
-// for computationalModel only, a single option-key string — the one facet
-// that's genuinely single-valued per problem). A value with no known real or
-// overlay value is omitted from its array rather than appearing as a bare
-// "Unclassified" entry, matching fixtures.js's own convention and this
-// issue's done-when. visualizationType is the one exception: its
+// data/taxonomy.js's TAXONOMY array, valued as an array of option keys. A
+// value with no known real or overlay value is omitted from its array rather
+// than appearing as a bare "Unclassified" entry, matching fixtures.js's own
+// convention and this issue's done-when. visualizationType is the one exception: its
 // "unclassified" is a real option (a visualization whose picture type this
 // frontend has no label for), shown because that visualization still draws.
 //
@@ -46,13 +44,12 @@
 // -----------------------------------------------------------------------
 // Where each facet's value actually comes from
 // -----------------------------------------------------------------------
-// problemType, computationalModel, complexityClass — resolved by
-// mergeSupplementalTags() (T22/#31), through mergeProblemInfoTags(): prefers
+// problemType, complexityClass — resolved by mergeSupplementalTags()
+// (T22/#31), through mergeProblemInfoTags(): prefers
 // a real backend value, falls back to the data/supplementalTags.js overlay,
 // falls back to Unclassified. complexityClass always has a real backend
 // value; problemType does once the backend sends `problemTypes`
-// (ReduxISU/Redux#946, every tag in the list, #299); computationalModel has
-// no backend field yet.
+// (ReduxISU/Redux#946, every tag in the list, #299).
 //
 // problemVariant — #299: the Decision / Optimization keys from the problem's
 // own `problemVariants` list (#946), through the same mergeProblemInfoTags().
@@ -208,7 +205,7 @@ function buildProblemTags(
   const problemInfo = info[problemCode] ?? {};
   const problemName = problemDisplayName(info, problemCode);
 
-  const { problemType, problemVariant, computationalModel, complexityClass } = mergeProblemInfoTags(
+  const { problemType, problemVariant, complexityClass } = mergeProblemInfoTags(
     problemName,
     problemInfo,
   );
@@ -257,7 +254,6 @@ function buildProblemTags(
     tags: {
       problemType,
       problemVariant,
-      computationalModel,
       complexityClass,
       solverType: Array.from(solverType),
       solverComplexity: Array.from(solverComplexity),
