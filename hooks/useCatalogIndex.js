@@ -60,8 +60,9 @@
 //
 // solverType, solverComplexity — aggregated across every solver the problem
 // declares (Navigation/Batch/allSolvers), reading each solver's own
-// Navigation/Batch/allInfo entry (`solverType`, `complexityBucket`) through
-// SOLVER_TYPE_MAP / SOLVER_COMPLEXITY_MAP. #299: every entry of a solver's
+// Navigation/Batch/allInfo entry: `solverTypes` keyed from the backend's own
+// names (backendOptionKeys, the sidebar's keys too), `complexityBucket`
+// through SOLVER_COMPLEXITY_MAP. #299: every entry of a solver's
 // `solverTypes` list counts (data/tagList.js), so a Greedy + Approximation
 // solver tags its problem with both.
 //
@@ -110,11 +111,11 @@ import { useEffect, useState } from "react";
 import { mergeProblemInfoTags } from "../data/mergeSupplementalTags";
 import { tagList } from "../data/tagList";
 import {
+  backendOptionKeys,
   derivePictureTypeOption,
   REDUCTION_COST_MAP,
   REDUCTION_TYPE_MAP,
   SOLVER_COMPLEXITY_MAP,
-  SOLVER_TYPE_MAP,
 } from "../data/taxonomy";
 import { problemDisplayName } from "../lib/problemNames";
 import {
@@ -218,9 +219,13 @@ function buildProblemTags(
   const solverComplexity = new Set();
   for (const solverClassName of solversByProblem[problemCode] ?? []) {
     const solverInfo = info[solverClassName];
-    for (const typeName of tagList(solverInfo, "solverTypes", "solverType")) {
-      const mappedType = SOLVER_TYPE_MAP[typeName];
-      if (mappedType) solverType.add(mappedType);
+    // Keyed from the backend's own names, the same way the sidebar keys
+    // Navigation/SolverTypes' members, so every count finds its option.
+    for (const typeKey of backendOptionKeys(
+      "solverType",
+      tagList(solverInfo, "solverTypes", "solverType"),
+    )) {
+      solverType.add(typeKey);
     }
     const mappedComplexity = SOLVER_COMPLEXITY_MAP[solverInfo?.complexityBucket];
     if (mappedComplexity) solverComplexity.add(mappedComplexity);
@@ -294,8 +299,8 @@ function visualizationPictureType(className, info, visualizationTypesByClassName
  * "Unimplemented", so `hasVisualization` was true on nothing but a
  * registered-but-empty class name. A visualization counts exactly when it
  * gets a Visualization Type chip (visualizationPictureType above), so a card
- * can never show the complete check beside "No visualizations". A solver whose backend-reported type has
- * no entry in SOLVER_TYPE_MAP is still a declared solver for completeness
+ * can never show the complete check beside "No visualizations". A solver whose backend-reported type is
+ * only "Unclassified" is still a declared solver for completeness
  * purposes even though it contributes nothing to `tags` — solvers have no
  * backend-declared "this does nothing" value the way visualizations do, so
  * that part of the original rule still holds.

@@ -52,10 +52,10 @@ import { useEffect, useState } from "react";
 import { mergeProblemInfoTags } from "../data/mergeSupplementalTags";
 import { tagList } from "../data/tagList";
 import {
+  backendOptionKeys,
   REDUCTION_COST_MAP,
   REDUCTION_TYPE_MAP,
   SOLVER_COMPLEXITY_MAP,
-  SOLVER_TYPE_MAP,
 } from "../data/taxonomy";
 import { buildKeyToName, findProblemKey, problemDisplayName } from "../lib/problemNames";
 import { findChains } from "../lib/reductionChain";
@@ -113,7 +113,7 @@ function buildSolvers(solverClassNames, info) {
     return {
       className,
       name: solverInfo.solverName ?? className,
-      types: mappedKeys(solverTypeNames, SOLVER_TYPE_MAP),
+      types: backendOptionKeys("solverType", solverTypeNames),
       complexityBucket: SOLVER_COMPLEXITY_MAP[solverInfo.complexityBucket],
       bigO: solverInfo.complexity || undefined,
       description: solverInfo.solverDefinition || "",
@@ -130,7 +130,7 @@ function buildSolvers(solverClassNames, info) {
  * #299: a raw backend tag list's option keys through one of data/taxonomy.js's translation
  * maps, in the list's order, with unmapped members ("Unclassified") and repeats dropped.
  * @param {string[]} names
- * @param {Object} map e.g. SOLVER_TYPE_MAP.
+ * @param {Object} map e.g. REDUCTION_TYPE_MAP.
  * @returns {string[]}
  */
 function mappedKeys(names, map) {
