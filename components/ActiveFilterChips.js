@@ -38,18 +38,10 @@
 import CloseIcon from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { TAXONOMY } from "../data/taxonomy";
+import { optionLabel, TAXONOMY } from "../data/taxonomy";
 import { facetTagSx } from "./theme";
 
-const TAXONOMY_BY_KEY = new Map(TAXONOMY.map((facet) => [facet.key, facet]));
 const REACHABILITY_ACCENT = "magenta"; // a facet color name, resolved by facetTagSx
-
-function optionLabel(facetKey, optionKey) {
-  const option = TAXONOMY_BY_KEY.get(facetKey)?.options.find((candidate) => {
-    return candidate.key === optionKey;
-  });
-  return option?.label ?? optionKey;
-}
 
 function Chip({ label, colorName, removeId, ariaLabel, onRemove }) {
   return (

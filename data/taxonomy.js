@@ -130,20 +130,18 @@ export const TAXONOMY = [
     accentColor: "salmon-red",
     sidebar: true,
     multiValued: true,
-    options: [
-      { key: "exact", label: "Exact" },
-      { key: "heuristic", label: "Heuristic" },
-      { key: "approximation", label: "Approximation" },
-      // Randomized has had a backend source since ReduxISU/Redux#946's
-      // `Stochastic` (SOLVER_TYPE_MAP below, #299). No backend source for
-      // the other two — they legitimately show (0) until the backend adds
-      // matching SolverType values or per-solver overlay tagging exists.
-      // That's correct behavior, not a bug.
-      { key: "randomized", label: "Randomized" },
-      { key: "numerical", label: "Numerical" },
-      { key: "automatedReasoning", label: "Automated Reasoning" },
-      { key: "quantum", label: "Quantum" },
-    ],
+    // Everything comes from the backend: the sidebar lists Navigation/SolverTypes'
+    // members (buildOptionsFromBackendNames: "BruteForce" -> key "bruteForce",
+    // label "Brute Force"), problems are tagged with the same keys from each
+    // solver's `solverTypes` (backendOptionKeys in useCatalogIndex.js and
+    // useProblemDetail.js), and chips read their label from the key
+    // (optionLabel's fallback). No list here to keep in step with the backend's
+    // enum. Before the fetch resolves, or on a backend without the endpoint, the
+    // facet lists nothing (backendOptionsOnly). The older grouped options (Exact,
+    // Heuristic, Randomized, ...) were tagged while the sidebar listed the
+    // backend's members, so most counts read (0).
+    backendOptionsOnly: true,
+    options: [],
   },
   {
     key: "solverComplexity",
@@ -259,15 +257,18 @@ const TAXONOMY_BY_KEY = new Map(TAXONOMY.map((facet) => [facet.key, facet]));
  * the same lookup ProblemCatalogCard's chips already used locally before this
  * became the shared copy every caller reads from -- this file's own header
  * comment: "No component anywhere may hardcode a label this file owns."
- * Falls back to the raw key for an option this file doesn't recognize,
- * rather than throwing, so an unmapped/overlay-only value still renders as
- * something instead of crashing the caller.
+ * An option this file doesn't list gets the label buildOptionsFromBackendNames
+ * would give its backend member ("bruteForce" -> "Brute Force"), so a facet
+ * whose options come only from the backend (Solver Type) needs no list here,
+ * and an unmapped/overlay-only value still renders instead of crashing.
  */
 export function optionLabel(facetKey, optionKey) {
   const option = TAXONOMY_BY_KEY.get(facetKey)?.options.find(
     (candidate) => candidate.key === optionKey,
   );
-  return option?.label ?? optionKey;
+  if (option) return option.label;
+  if (typeof optionKey !== "string" || !optionKey) return optionKey;
+  return autoLabelFromBackendName(optionKey.charAt(0).toUpperCase() + optionKey.slice(1));
 }
 
 // --- Translation maps: backend vocabulary -> frontend option key(s) -------
@@ -276,35 +277,10 @@ export function optionLabel(facetKey, optionKey) {
 // Those translations live here, beside the values they translate into, so
 // all tag-naming decisions live in exactly one file.
 
-// SolverType (backend, describes algorithm family) -> Solver Type option key
-// (frontend, describes solving approach). TAXONOMY_REFERENCE.md §5/§5a.
-//
-// Three map straight across. Eight exhaustive/deterministic families collapse
-// into "Exact". `Greedy` isn't named in this issue's Part 2 body text, but
-// TAXONOMY_REFERENCE.md §5a resolves "Greedy Algorithms" to Heuristic, and is
-// included here so every backend SolverType member has a mapping (see this
-// task's handback summary for that assumption).
-export const SOLVER_TYPE_MAP = {
-  BruteForce: "exact",
-  Greedy: "heuristic",
-  DynamicProgramming: "exact",
-  Approximation: "approximation",
-  Heuristic: "heuristic",
-  DivideAndConquer: "exact",
-  Quantum: "quantum",
-  StateTransition: "exact",
-  BreadthFirstSearch: "exact",
-  DepthFirstSearch: "exact",
-  Backtracking: "exact",
-  Constructive: "exact",
-  // #299: added to the backend enum with ReduxISU/Redux#946. A parameterized
-  // (fixed-parameter) algorithm still gives the exact answer; a stochastic
-  // one is the "Randomized" option's first real backend source.
-  Parameterized: "exact",
-  Stochastic: "randomized",
-  // Not yet hand-tagged by the backend curator — no Solver Type tag.
-  Unclassified: undefined,
-};
+// SolverType has no translation map: a solver's types are tagged with the
+// backend's own member names (backendOptionKeys("solverType", ...)), the same
+// keys the sidebar lists. The grouped SOLVER_TYPE_MAP (BruteForce -> "exact",
+// and so on) was removed when that mismatch made most Solver Type counts (0).
 
 // ComplexityClass (backend, single-valued) -> the Complexity Class option
 // key(s) actually shown for a problem. Reworked again (direct project-owner
@@ -475,11 +451,11 @@ function autoLabelFromBackendName(memberName) {
 // Facets whose existing backend->frontend translation map is worth
 // consulting first for the option key: it already answers "what frontend
 // key does this exact backend member name mean" for every non-empty entry.
-// solverType/solverComplexity are deliberately left out -- consulting
-// SOLVER_TYPE_MAP/SOLVER_COMPLEXITY_MAP here would reintroduce exactly the
+// solverType has no map at all (its keys come straight from the backend's
+// names), and solverComplexity is deliberately left out -- consulting
+// SOLVER_COMPLEXITY_MAP here would reintroduce the
 // many-backend-members-collapse-into-one-frontend-option behavior this
-// function exists to stop using for those two facets (see the solverType/
-// solverComplexity bullets in this task's own instructions).
+// function exists to stop using.
 const BACKEND_TRANSLATION_MAPS_FOR_OPTIONS = {
   complexityClass: COMPLEXITY_CLASS_MAP,
   reductionType: REDUCTION_TYPE_MAP,
@@ -567,8 +543,9 @@ export function buildOptionsFromBackendNames(facetKey, backendMemberNames) {
  * facet's live options (buildOptionsFromBackendNames above), so a card's
  * chip and the sidebar checkbox for the same tag can never disagree.
  * "Unclassified" is dropped, and so is a repeat. Used for the problem-level
- * lists (`problemTypes`, `problemVariants`); solver and reduction types still
- * go through SOLVER_TYPE_MAP / REDUCTION_TYPE_MAP per entry.
+ * lists (`problemTypes`, `problemVariants`) and for solver types
+ * (`solverTypes`); reduction types still go through REDUCTION_TYPE_MAP per
+ * entry.
  *
  * @param {string} facetKey One of TAXONOMY's facet keys.
  * @param {string[]} memberNames Raw backend member names, e.g. ["Decision"].

@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { backendOptionKeys, optionLabel } from "../../data/taxonomy.js";
 import { buildFacetOptions, matchesSelectedFacets } from "../../hooks/useCatalogFilters.js";
 
 // Tags in useCatalogIndex()'s shape (option keys, one array per facet).
@@ -15,7 +16,7 @@ const INDEX = new Map([
     {
       problemType: ["storageAndRetrieval"],
       problemVariant: ["optimization"],
-      solverType: ["heuristic", "approximation"],
+      solverType: ["greedy", "approximation"],
       reductionType: [],
     },
   ],
@@ -24,7 +25,7 @@ const INDEX = new Map([
     {
       problemType: ["graphTheory"],
       problemVariant: ["decision"],
-      solverType: ["exact"],
+      solverType: ["bruteForce"],
       reductionType: ["restriction", "componentDesign"],
     },
   ],
@@ -33,12 +34,12 @@ const INDEX = new Map([
     {
       problemType: ["networkDesign", "graphTheory"],
       problemVariant: ["decision", "optimization"],
-      solverType: ["exact"],
+      solverType: ["bruteForce"],
       reductionType: [],
     },
   ],
   // A problem from a backend with no problemVariants.
-  ["Sudoku", { problemType: ["gamesAndPuzzles"], solverType: ["exact"] }],
+  ["Sudoku", { problemType: ["gamesAndPuzzles"], solverType: ["bruteForce"] }],
 ]);
 
 function namesMatching(selected) {
@@ -54,7 +55,7 @@ function optionCounts(facetOptions, facetKey) {
 describe("any-tag matching", () => {
   test("an item matches when any of its tags is selected", () => {
     assert.deepEqual(namesMatching({ solverType: new Set(["approximation"]) }), ["Bin Packing"]);
-    assert.deepEqual(namesMatching({ solverType: new Set(["heuristic"]) }), ["Bin Packing"]);
+    assert.deepEqual(namesMatching({ solverType: new Set(["greedy"]) }), ["Bin Packing"]);
     assert.deepEqual(namesMatching({ reductionType: new Set(["componentDesign"]) }), ["Clique"]);
     assert.deepEqual(namesMatching({ problemType: new Set(["graphTheory"]) }), [
       "Clique",
@@ -64,17 +65,20 @@ describe("any-tag matching", () => {
 
   test("several options in one facet are OR'd, facets are AND'd", () => {
     const selected = {
-      solverType: new Set(["approximation", "exact"]),
+      solverType: new Set(["approximation", "bruteForce"]),
       problemType: new Set(["graphTheory"]),
     };
     assert.deepEqual(namesMatching(selected), ["Clique", "Max Cut"]);
   });
 
   test("option counts count every tag of a multi-tag item", () => {
-    const counts = optionCounts(buildFacetOptions(INDEX, {}), "solverType");
-    assert.equal(counts.heuristic, 1);
+    const counts = optionCounts(
+      buildFacetOptions(INDEX, { solverType: ["Approximation", "BruteForce", "Greedy"] }),
+      "solverType",
+    );
+    assert.equal(counts.greedy, 1);
     assert.equal(counts.approximation, 1);
-    assert.equal(counts.exact, 3);
+    assert.equal(counts.bruteForce, 3);
   });
 });
 
@@ -114,6 +118,39 @@ describe("Problem Variant facet", () => {
   test("the other facets still fall back to their own options without a live list", () => {
     const facetOptions = buildFacetOptions(INDEX, {});
     assert.ok(facetOptions.problemType.length > 0);
-    assert.ok(facetOptions.solverType.length > 0);
+  });
+});
+
+describe("Solver Type facet", () => {
+  // The bug on preview.thought.net: the sidebar listed Navigation/SolverTypes' members
+  // ("Brute Force", ...) while problems were tagged with grouped keys ("exact", ...), so
+  // most options counted (0). Options, tags and labels now all come from the backend's names.
+  test("lists Navigation/SolverTypes' members, labelled from their names, with counts", () => {
+    const facetOptions = buildFacetOptions(INDEX, {
+      solverType: ["Approximation", "Backtracking", "BruteForce", "Greedy"],
+    });
+    assert.deepEqual(facetOptions.solverType, [
+      { key: "approximation", label: "Approximation", count: 1 },
+      { key: "backtracking", label: "Backtracking", count: 0 },
+      { key: "bruteForce", label: "Brute Force", count: 3 },
+      { key: "greedy", label: "Greedy", count: 1 },
+    ]);
+  });
+
+  test("a solver's backend types key the same way the sidebar does", () => {
+    assert.deepEqual(backendOptionKeys("solverType", ["BruteForce", "DynamicProgramming"]), [
+      "bruteForce",
+      "dynamicProgramming",
+    ]);
+    assert.deepEqual(backendOptionKeys("solverType", ["Unclassified"]), []);
+  });
+
+  test("a chip's label comes from its key, with no list in the frontend", () => {
+    assert.equal(optionLabel("solverType", "bruteForce"), "Brute Force");
+    assert.equal(optionLabel("solverType", "breadthFirstSearch"), "Breadth First Search");
+  });
+
+  test("lists nothing before the live list arrives, rather than options the tags can't match", () => {
+    assert.deepEqual(buildFacetOptions(INDEX, {}).solverType, []);
   });
 });

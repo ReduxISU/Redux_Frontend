@@ -85,7 +85,7 @@
 //
 // All values are data/taxonomy.js option keys (camelCase), never the
 // backend's PascalCase enum names -- e.g. `GraphTheory` -> "graphTheory",
-// `EQP` -> "eqp" -- same translation convention as SOLVER_TYPE_MAP /
+// `EQP` -> "eqp" -- same translation convention as backendOptionKeys /
 // REDUCTION_COST_MAP.
 //
 // -----------------------------------------------------------------------

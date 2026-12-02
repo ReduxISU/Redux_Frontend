@@ -80,7 +80,7 @@ import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TAXONOMY } from "../../data/taxonomy";
+import { optionLabel, TAXONOMY } from "../../data/taxonomy";
 import {
   COMPUTE_CANCELLED,
   COMPUTE_DONE,
@@ -104,13 +104,6 @@ const RAIL_MAX_HEIGHT = 320;
 const EMPTY_SOLVERS = [];
 
 const TAXONOMY_BY_KEY = new Map(TAXONOMY.map((facet) => [facet.key, facet]));
-
-function optionLabel(facetKey, optionKey) {
-  const option = TAXONOMY_BY_KEY.get(facetKey)?.options.find(
-    (candidate) => candidate.key === optionKey,
-  );
-  return option?.label ?? optionKey;
-}
 
 // Deliberately not the theme.js `solverComplexityOutlined`/`Filled` Chip
 // variant (#70) -- this badge is a static declared-complexity label on the
