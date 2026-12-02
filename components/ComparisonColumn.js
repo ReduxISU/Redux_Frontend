@@ -39,6 +39,7 @@ import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useState } from "react";
 import { optionLabel } from "../data/taxonomy";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import OverviewSection from "./detail/OverviewSection";
 import SolversSection from "./detail/SolversSection";
 import VerifierSection from "./detail/VerifierSection";
@@ -75,6 +76,7 @@ export default function ComparisonColumn({
   relatedNotes = [],
 }) {
   const slug = slugify(problemName);
+  const { vocabulary } = useTagVocabulary();
 
   // Same "adjust state during render when the identity changes" pattern
   // ProblemDetailLayout.js uses for its own shared instance (see that
@@ -166,7 +168,7 @@ export default function ComparisonColumn({
                 key={`${facetKey}-${optionKey}`}
                 size="small"
                 variant={`${facetKey}Outlined`}
-                label={optionLabel(facetKey, optionKey)}
+                label={optionLabel(vocabulary, facetKey, optionKey)}
               />
             )),
           )}

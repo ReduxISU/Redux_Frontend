@@ -1,13 +1,19 @@
 // tests/unit/catalogFilters.test.mjs
 //
 // #299: the Home sidebar's filtering and option lists (hooks/useCatalogFilters.js) with
-// several tags per category, and the Problem Variant (Decision / Optimization) facet, both
-// with ReduxISU/Redux#946's Navigation/ProblemVariants and without it.
+// several tags per category. #354: every facet's values, labels and descriptions come from the
+// backend's tag vocabulary (a saved copy of GET /Navigation/TagVocabulary is the test data);
+// only values some problem has are offered, and a selected value always is.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
-import { backendOptionKeys, optionLabel } from "../../data/taxonomy.js";
+import { normalizeTagVocabulary } from "../../data/taxonomy.js";
 import { buildFacetOptions, matchesSelectedFacets } from "../../hooks/useCatalogFilters.js";
+
+const VOCABULARY = normalizeTagVocabulary(
+  JSON.parse(readFileSync(new URL("./tagVocabulary.fixture.json", import.meta.url), "utf8")),
+);
 
 // Tags in useCatalogIndex()'s shape (option keys, one array per facet).
 const INDEX = new Map([
@@ -16,7 +22,9 @@ const INDEX = new Map([
     {
       problemType: ["storageAndRetrieval"],
       problemVariant: ["optimization"],
+      complexityClass: ["npComplete"],
       solverType: ["greedy", "approximation"],
+      solverComplexity: ["polynomial", "exponential"],
       reductionType: [],
     },
   ],
@@ -25,7 +33,9 @@ const INDEX = new Map([
     {
       problemType: ["graphTheory"],
       problemVariant: ["decision"],
+      complexityClass: ["npComplete"],
       solverType: ["bruteForce"],
+      solverComplexity: ["exponential"],
       reductionType: ["restriction", "componentDesign"],
     },
   ],
@@ -34,12 +44,17 @@ const INDEX = new Map([
     {
       problemType: ["networkDesign", "graphTheory"],
       problemVariant: ["decision", "optimization"],
+      complexityClass: ["npHard"],
       solverType: ["bruteForce"],
+      solverComplexity: ["exponential"],
       reductionType: [],
     },
   ],
   // A problem from a backend with no problemVariants.
-  ["Sudoku", { problemType: ["gamesAndPuzzles"], solverType: ["bruteForce"] }],
+  [
+    "Sudoku",
+    { problemType: ["gamesAndPuzzles"], complexityClass: ["bqp"], solverType: ["bruteForce"] },
+  ],
 ]);
 
 function namesMatching(selected) {
@@ -72,13 +87,88 @@ describe("any-tag matching", () => {
   });
 
   test("option counts count every tag of a multi-tag item", () => {
-    const counts = optionCounts(
-      buildFacetOptions(INDEX, { solverType: ["Approximation", "BruteForce", "Greedy"] }),
-      "solverType",
-    );
+    const counts = optionCounts(buildFacetOptions(INDEX, VOCABULARY), "solverType");
     assert.equal(counts.greedy, 1);
     assert.equal(counts.approximation, 1);
     assert.equal(counts.bruteForce, 3);
+  });
+});
+
+describe("values from the backend's vocabulary", () => {
+  test("labels, descriptions and groups are the backend's own", () => {
+    const facetOptions = buildFacetOptions(INDEX, VOCABULARY);
+    const npComplete = facetOptions.complexityClass.find((option) => option.key === "npComplete");
+    assert.equal(npComplete.label, "NP-Complete");
+    assert.equal(npComplete.group, "Classical");
+    assert.match(npComplete.description, /NP/);
+    const bqp = facetOptions.complexityClass.find((option) => option.key === "bqp");
+    assert.equal(bqp.group, "Quantum");
+    const bruteForce = facetOptions.solverType.find((option) => option.key === "bruteForce");
+    assert.equal(bruteForce.label, "Brute Force");
+  });
+
+  test("only values some problem has are offered, in the backend's order, with no (0)", () => {
+    const facetOptions = buildFacetOptions(INDEX, VOCABULARY);
+    assert.deepEqual(
+      facetOptions.solverType.map((option) => option.key),
+      ["bruteForce", "greedy", "approximation"],
+    );
+    assert.deepEqual(
+      facetOptions.solverComplexity.map((option) => [option.key, option.label, option.count]),
+      [
+        ["polynomial", "Polynomial", 1],
+        ["exponential", "Exponential", 3],
+      ],
+    );
+    for (const options of Object.values(facetOptions)) {
+      for (const option of options) assert.ok(option.count > 0, `${option.key} has (0)`);
+    }
+  });
+
+  test("a selected value with nothing tagged is still offered, so it can be unticked", () => {
+    const selected = { solverType: new Set(["backtracking"]) };
+    const options = buildFacetOptions(INDEX, VOCABULARY, selected).solverType;
+    assert.deepEqual(
+      options.find((option) => option.key === "backtracking"),
+      {
+        key: "backtracking",
+        label: "Backtracking",
+        description: VOCABULARY.solverType.find((value) => value.key === "backtracking")
+          .description,
+        group: null,
+        count: 0,
+      },
+    );
+  });
+
+  test("a selected value the vocabulary doesn't know still shows, with a readable label", () => {
+    const selected = { solverType: new Set(["retiredSolverKind"]) };
+    const options = buildFacetOptions(INDEX, VOCABULARY, selected).solverType;
+    const stale = options.find((option) => option.key === "retiredSolverKind");
+    assert.equal(stale.label, "Retired Solver Kind");
+    assert.equal(stale.count, 0);
+  });
+
+  test("nothing is offered until the vocabulary arrives: null, not a frontend list", () => {
+    const facetOptions = buildFacetOptions(INDEX, null);
+    for (const facetKey of [
+      "problemType",
+      "problemVariant",
+      "complexityClass",
+      "solverType",
+      "solverComplexity",
+      "reductionType",
+      "reductionCost",
+    ]) {
+      assert.equal(facetOptions[facetKey], null, facetKey);
+    }
+  });
+
+  test("Visualization Type still lists its picture types (ReduxISU/Redux#841)", () => {
+    const index = new Map([["A", { visualizationType: ["graph"] }]]);
+    assert.deepEqual(buildFacetOptions(index, null).visualizationType, [
+      { key: "graph", label: "Graph", description: "", group: null, count: 1 },
+    ]);
   });
 });
 
@@ -98,59 +188,18 @@ describe("Problem Variant facet", () => {
     assert.ok(!namesMatching({ problemVariant: new Set(["decision"]) }).includes("Sudoku"));
     assert.ok(namesMatching({ problemVariant: new Set() }).includes("Sudoku"));
   });
-
-  test("lists the options Navigation/ProblemVariants returns, with counts", () => {
-    const facetOptions = buildFacetOptions(INDEX, {
-      problemVariant: ["Decision", "Optimization"],
-    });
-    assert.deepEqual(facetOptions.problemVariant, [
-      { key: "decision", label: "Decision", count: 2 },
-      { key: "optimization", label: "Optimization", count: 2 },
-    ]);
-  });
-
-  test("lists nothing on a backend without the endpoint, rather than (0) counts", () => {
-    assert.deepEqual(buildFacetOptions(INDEX, {}).problemVariant, []);
-    assert.deepEqual(buildFacetOptions(INDEX, { problemVariant: [] }).problemVariant, []);
-    assert.deepEqual(buildFacetOptions(new Map(), {}).problemVariant, []);
-  });
-
-  test("the other facets still fall back to their own options without a live list", () => {
-    const facetOptions = buildFacetOptions(INDEX, {});
-    assert.ok(facetOptions.problemType.length > 0);
-  });
 });
 
-describe("Solver Type facet", () => {
-  // The bug on preview.thought.net: the sidebar listed Navigation/SolverTypes' members
-  // ("Brute Force", ...) while problems were tagged with grouped keys ("exact", ...), so
-  // most options counted (0). Options, tags and labels now all come from the backend's names.
-  test("lists Navigation/SolverTypes' members, labelled from their names, with counts", () => {
-    const facetOptions = buildFacetOptions(INDEX, {
-      solverType: ["Approximation", "Backtracking", "BruteForce", "Greedy"],
-    });
-    assert.deepEqual(facetOptions.solverType, [
-      { key: "approximation", label: "Approximation", count: 1 },
-      { key: "backtracking", label: "Backtracking", count: 0 },
-      { key: "bruteForce", label: "Brute Force", count: 3 },
-      { key: "greedy", label: "Greedy", count: 1 },
+describe("Complexity Class facet", () => {
+  test("NP finds NP-Complete and NP-Hard problems too", () => {
+    assert.deepEqual(namesMatching({ complexityClass: new Set(["np"]) }), [
+      "Bin Packing",
+      "Clique",
+      "Max Cut",
     ]);
-  });
-
-  test("a solver's backend types key the same way the sidebar does", () => {
-    assert.deepEqual(backendOptionKeys("solverType", ["BruteForce", "DynamicProgramming"]), [
-      "bruteForce",
-      "dynamicProgramming",
-    ]);
-    assert.deepEqual(backendOptionKeys("solverType", ["Unclassified"]), []);
-  });
-
-  test("a chip's label comes from its key, with no list in the frontend", () => {
-    assert.equal(optionLabel("solverType", "bruteForce"), "Brute Force");
-    assert.equal(optionLabel("solverType", "breadthFirstSearch"), "Breadth First Search");
-  });
-
-  test("lists nothing before the live list arrives, rather than options the tags can't match", () => {
-    assert.deepEqual(buildFacetOptions(INDEX, {}).solverType, []);
+    const np = buildFacetOptions(INDEX, VOCABULARY, {}).complexityClass.find(
+      (option) => option.key === "np",
+    );
+    assert.equal(np.count, 3);
   });
 });

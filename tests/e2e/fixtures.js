@@ -43,8 +43,6 @@ const REDUCTION_VIEW_REQUEST = /\/api\/redux\/ProblemProvider\/reductionView\?/;
 const REDUCTION_CHAIN_REQUEST = /\/api\/redux\/ProblemProvider\/reductionChainView\?/;
 // ProblemProvider/reductionChainPictures, the pictures a chain can draw each problem with.
 const CHAIN_PICTURES_REQUEST = /\/api\/redux\/ProblemProvider\/reductionChainPictures\?/;
-// #299: Navigation/ProblemVariants (ReduxISU/Redux#946), the Problem Variant facet's options.
-const PROBLEM_VARIANTS_REQUEST = /\/api\/redux\/Navigation\/ProblemVariants$/;
 
 function isApiRequest(url) {
   return API_PATH_PATTERN.test(new URL(url).pathname);
@@ -82,18 +80,6 @@ function isReductionChainDeclined(response) {
   );
 }
 
-/**
- * A backend from before ReduxISU/Redux#946 has no Navigation/ProblemVariants and answers it 404
- * (or 405). hooks/useEnumCatalog.js takes that as "no variants known", and the Problem Variant
- * facet lists nothing. That answer is the fallback working, not a quiet failure.
- */
-function isProblemVariantsMissing(response) {
-  return (
-    PROBLEM_VARIANTS_REQUEST.test(new URL(response.url()).pathname) &&
-    [404, 405].includes(response.status())
-  );
-}
-
 export const test = base.extend({
   // Playwright's own fixture convention names this second callback
   // parameter "use" -- renamed to `provideFixture` here purely to dodge a
@@ -124,8 +110,7 @@ export const test = base.extend({
         !response.ok() &&
         !isRunRouteMissing(response) &&
         !isReductionViewDeclined(response) &&
-        !isReductionChainDeclined(response) &&
-        !isProblemVariantsMissing(response)
+        !isReductionChainDeclined(response)
       ) {
         failures.push(
           `${response.request().method()} ${response.url()} -- responded ${response.status()}`,

@@ -45,6 +45,7 @@ import NavBar from "../components/NavBar";
 import PageTitle from "../components/PageTitle";
 import { optionLabel } from "../data/taxonomy";
 import { useProblemDetail } from "../hooks/useProblemDetail";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import { MIN_COMPARE_PROBLEMS, parseCompareNames } from "../lib/compareQuery";
 import { REDUX_API_BASE_URL } from "../lib/redux";
 
@@ -99,11 +100,13 @@ function NothingToCompare() {
 // against every problem's REAL reduction edges, so this only has to check
 // whether the OTHER end of an edge is also one of the compared names, not
 // fetch or re-derive anything.
-function formatReductionNote(direction, otherName, edge) {
+function formatReductionNote(direction, otherName, edge, vocabulary) {
   const parts = [];
-  if (edge.cost) parts.push(optionLabel("reductionCost", edge.cost));
+  if (edge.cost) parts.push(optionLabel(vocabulary, "reductionCost", edge.cost));
   // #299: every reduction type the edge lists.
-  for (const typeKey of edge.types ?? []) parts.push(optionLabel("reductionType", typeKey));
+  for (const typeKey of edge.types ?? []) {
+    parts.push(optionLabel(vocabulary, "reductionType", typeKey));
+  }
   const detail = parts.length > 0 ? ` (${parts.join(", ")})` : "";
   return direction === "to"
     ? `Reduces to ${otherName}${detail}`
@@ -114,19 +117,22 @@ function formatReductionNote(direction, otherName, edge) {
  * @param {{name: string, problem: Object|null}[]} loadedColumns Columns
  *   whose fetch has actually resolved to a real problem -- loading/error/
  *   not-found columns contribute no edges and are excluded by the caller.
+ * @param {Object|null} vocabulary #354: the backend's tag vocabulary, for the labels.
  * @returns {Map<string, string[]>} problem name -> plain-text notes.
  */
-function buildRelatedNotes(loadedColumns) {
+function buildRelatedNotes(loadedColumns, vocabulary) {
   const notesByName = new Map();
   for (const column of loadedColumns) {
     const notes = [];
     for (const other of loadedColumns) {
       if (other.name === column.name) continue;
       for (const edge of column.problem.reductions?.to ?? []) {
-        if (edge.target === other.name) notes.push(formatReductionNote("to", other.name, edge));
+        if (edge.target === other.name)
+          notes.push(formatReductionNote("to", other.name, edge, vocabulary));
       }
       for (const edge of column.problem.reductions?.from ?? []) {
-        if (edge.source === other.name) notes.push(formatReductionNote("from", other.name, edge));
+        if (edge.source === other.name)
+          notes.push(formatReductionNote("from", other.name, edge, vocabulary));
       }
     }
     notesByName.set(column.name, notes);
@@ -136,6 +142,7 @@ function buildRelatedNotes(loadedColumns) {
 
 export default function ComparePage() {
   const router = useRouter();
+  const { vocabulary } = useTagVocabulary();
   const rawProblems = router.query.problems;
   const names = useMemo(
     () => parseCompareNames(typeof rawProblems === "string" ? rawProblems : undefined),
@@ -161,7 +168,10 @@ export default function ComparePage() {
   // of comparisons -- cheap enough that recomputing it every render is
   // simpler than a useMemo whose only real inputs (each column's `problem`)
   // already change on the same renders that would invalidate it anyway.
-  const relatedNotesByName = buildRelatedNotes(columns.filter((column) => column.problem));
+  const relatedNotesByName = buildRelatedNotes(
+    columns.filter((column) => column.problem),
+    vocabulary,
+  );
 
   // Before the router hydrates, `query` is empty on every route -- render
   // just the chrome rather than guessing "nothing to compare" for a URL

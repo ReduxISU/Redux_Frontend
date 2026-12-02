@@ -18,8 +18,8 @@
 // Each `problems[].name` must match a real problem's display name exactly as
 // pages/[problem].js's route / hooks/useProblemDetail.js resolve it (e.g. "3SAT",
 // "Clique", not "3-SAT" or "CLIQUE") -- confirmed against the real 49-problem
-// catalog list documented in data/supplementalTags.js's own header comment (queried
-// against the live production backend 2026-09-02). A name that doesn't match a real
+// catalog (Navigation/Batch/allInfo's `problemName`s, queried against the live
+// production backend 2026-09-02). A name that doesn't match a real
 // problem simply never resolves to a link the visitor can follow anywhere useful;
 // nothing in this file validates that at build time, so keep new entries lined up
 // with that list (or a fresher one, if this file's freshness note is out of date by
