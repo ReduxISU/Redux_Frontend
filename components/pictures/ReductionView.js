@@ -56,8 +56,9 @@
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { GADGET_EMPTY_SIDE, GADGET_KINDS, OTHER_GADGET_KIND } from "../../data/gadgetKinds";
-import { describeGadget, gadgetColorMap, gadgetIdName } from "../../lib/gadgets";
+import { GADGET_EMPTY_SIDE } from "../../data/gadgetKinds";
+import { useGadgetKinds } from "../../hooks/useGadgetKinds";
+import { describeGadget, gadgetColorMap, gadgetIdName, gadgetKindWord } from "../../lib/gadgets";
 import { revealScroll, routeFades, routeStops, stopLabel } from "../../lib/reductionChain";
 import {
   eventWord,
@@ -98,16 +99,6 @@ const LINKS_UNAVAILABLE =
 /** Why a Search Tree side shows no links: it draws a solver's choices, not the instance's pieces. */
 const TREE_LINKS_UNAVAILABLE =
   "A search tree draws the solver's choices, not the instance's pieces, so pieces don't link into it.";
-
-const KIND_LABELS = new Map(
-  [...GADGET_KINDS, OTHER_GADGET_KIND].map((entry) => [entry.kind, entry.label]),
-);
-
-/** Lowercase singular of a gadget kind's group label ("Edge rules" reads "edge rule"). */
-function kindWord(kind) {
-  const label = KIND_LABELS.get(kind) ?? OTHER_GADGET_KIND.label;
-  return label.replace(/s$/, "").toLowerCase();
-}
 
 function setMark(element, name, value) {
   if (value === null) {
@@ -634,7 +625,7 @@ export function ReductionChainHeader({
  * words (#239), with the step's bound when it sets one (`frame.bound`: Clique's K). In Color mode
  * each gadget carries its color.
  */
-function StepGadgets({ id, frame, gadgets, describe, colors }) {
+function StepGadgets({ id, frame, gadgets, describe, colors, kindWord }) {
   const made = (Array.isArray(frame.gadgets) ? frame.gadgets : [])
     .map((index) => gadgets[index])
     .filter(Boolean);
@@ -700,7 +691,7 @@ function StepGadgets({ id, frame, gadgets, describe, colors }) {
                       }}
                     />
                   )}
-                  {`${capitalize(kindWord(gadget.kind))}: ${describe(gadget)}`}
+                  {`${capitalize(kindWord(gadget.kind) ?? "gadget")}: ${describe(gadget)}`}
                 </Box>
               );
             })}
@@ -725,7 +716,7 @@ function capitalize(text) {
  * place in it ("Build 3 of 8") moved to the phase bar's marked phase (ReductionPhaseBar), so the
  * caption reads after the step bar's "Step N of M:".
  */
-function ReductionCaption({ id, frames, frameIndex, gadgets, describe, colors }) {
+function ReductionCaption({ id, frames, frameIndex, gadgets, describe, colors, kindWord }) {
   const frame = frames[frameIndex];
   if (!frame) return null;
   const word = eventWord(frame.phase, frame.event);
@@ -769,6 +760,7 @@ function ReductionCaption({ id, frames, frameIndex, gadgets, describe, colors })
         gadgets={gadgets}
         describe={describe}
         colors={colors}
+        kindWord={kindWord}
       />
     </Box>
   );
@@ -816,6 +808,9 @@ export default function ReductionView({
 }) {
   const stepTextSlot = useContext(StepTextSlot);
   const secondarySlots = useContext(SecondarySlots);
+  const { kinds: gadgetKinds } = useGadgetKinds();
+  // A gadget kind as a word ("edge rule"), from the backend's list; null until it has loaded.
+  const kindWord = (kind) => gadgetKindWord(kind, gadgetKinds);
   const { source, target, gadgets } = view;
   const sourceFrames = useMemo(
     () => view.frames.map((frame) => paneFrame(frame, "source", source.type)),
@@ -919,16 +914,19 @@ export default function ReductionView({
     } else if (link.gadgets.length === 0) {
       readout = `${pointed}: no gadget names this piece.`;
     } else {
+      // Each kind's word from the backend's list; none while it hasn't loaded, and then the
+      // readout says "a gadget" alone rather than guessing a name (#1104).
       const kinds = [...new Set(link.gadgets.map((gadgetIndex) => gadgets[gadgetIndex].kind))]
         .map(kindWord)
+        .filter(Boolean)
         .join(", ");
       const from = link.source.size ? listNames(link.source, names.source) : "the whole instance";
       const to = link.target.size ? listNames(link.target, names.target) : "the whole target";
       const count = link.gadgets.length;
-      const by =
-        count === 1
-          ? `${/^[aeiou]/.test(kinds) ? "an" : "a"} ${kinds} gadget`
-          : `${count} gadgets (${kinds})`;
+      let by;
+      if (count === 1)
+        by = kinds ? `${/^[aeiou]/.test(kinds) ? "an" : "a"} ${kinds} gadget` : "a gadget";
+      else by = kinds ? `${count} gadgets (${kinds})` : `${count} gadgets`;
       // One gadget with a reason of its own (an edge rule's, a bound's) says the reason instead of
       // listing the pointed side again: the reason already names those pieces (#239).
       const note = count === 1 ? gadgets[link.gadgets[0]].note.trim() : "";
@@ -1068,6 +1066,7 @@ export default function ReductionView({
             gadgets={gadgets}
             describe={describe}
             colors={colors?.byGadget ?? null}
+            kindWord={kindWord}
           />
         </InSlot>
       )}
