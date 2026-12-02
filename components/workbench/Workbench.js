@@ -128,6 +128,7 @@ import { useFrameEdits } from "../../hooks/useFrameEdits";
 import useGadgetColorMode from "../../hooks/useGadgetColorMode";
 import { useTagVocabulary } from "../../hooks/useTagVocabulary";
 import { gadgetColorMap, highlightIdsOn, normalizeGadgets } from "../../lib/gadgets";
+import { menuStartIndex } from "../../lib/menuStart";
 import { fitPermalink, permalinkQuery, problemPath } from "../../lib/permalink";
 import { drawsFromRun, requestPicture, requestRunPictures } from "../../lib/pictureRequest";
 import {
@@ -350,12 +351,6 @@ function visualizationName(all, className) {
   return all.find((visualization) => visualization.className === className)?.name ?? null;
 }
 
-function findIndexByName(items, name) {
-  if (typeof name !== "string" || !name) return 0;
-  const index = items.findIndex((item) => item.name === name);
-  return index === -1 ? 0 : index;
-}
-
 function asCertificate(output) {
   if (typeof output === "string") return output;
   return output === null || output === undefined ? "" : JSON.stringify(output);
@@ -420,9 +415,11 @@ export default function Workbench({ problem, shareRef = null }) {
       : (problem.defaultInstance ?? ""),
   );
   const [solverIndex, setSolverIndex] = useState(() =>
-    findIndexByName(solvers, router.query.solver),
+    menuStartIndex(solvers, router.query.solver, problem.defaultSolverName),
   );
-  const [vizIndex, setVizIndex] = useState(() => findIndexByName(visualizations, router.query.viz));
+  const [vizIndex, setVizIndex] = useState(() =>
+    menuStartIndex(visualizations, router.query.viz, problem.defaultVisualizationName),
+  );
   const [targetName, setTargetName] = useState(linkedTarget ?? targets[0] ?? null);
   const [reductionClassName, setReductionClassName] = useState(() => {
     const forTarget = reductions.filter(
@@ -548,7 +545,8 @@ export default function Workbench({ problem, shareRef = null }) {
   // #215: the current reduction's Reduction View, when Redux sent one; #912: drawn with the
   // pictures last picked for it, once Redux has sent that view.
   // #303 stage 2: the target's solvers, and the one Reduce's Solve step runs: the one picked
-  // for this target, or the one the Reduction View ran by default, or the first.
+  // for this target, or the one the Reduction View ran by default, or the target's declared
+  // default (#359), or the first.
   const targetSolvers = selectedReduction?.targetSolvers ?? [];
   const builtView = reduceCurrent ? (reduceResult.view ?? null) : null;
   const selectedTargetSolver =
@@ -556,6 +554,7 @@ export default function Workbench({ problem, shareRef = null }) {
       (solver) => solver.className === targetSolverPicks[selectedReduction?.target],
     ) ??
     targetSolvers.find((solver) => solver.name === builtView?.solverName) ??
+    targetSolvers.find((solver) => solver.name === selectedReduction?.targetDefaultSolverName) ??
     targetSolvers[0] ??
     null;
   const targetSolveResult = targetSolveRun.status === COMPUTE_DONE ? targetSolveRun.result : null;
