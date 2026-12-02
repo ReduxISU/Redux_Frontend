@@ -150,6 +150,7 @@ import {
 import {
   buildEmptySelection,
   hasUrlFilterParams,
+  pruneSelection,
   queryFromSelection,
   selectionFromQuery,
   selectionFromStored,
@@ -524,6 +525,20 @@ export default function Home({ serverBootId }) {
     reachabilityMode,
     enumCatalog,
   });
+
+  // A shared link or saved selection keeps a backend-only facet's keys (Solver Type) until that
+  // facet's live list arrives; then any key the backend doesn't have is dropped, so no filter
+  // chip names an option that doesn't exist (lib/homeFilters.js's pruneSelection). Adjusted
+  // during render when the options change, React's pattern for state that follows a changed
+  // value (https://react.dev/learn/you-might-not-need-an-effect), not in an effect.
+  // Checked again whenever either changes: the link's filters may be applied before or after
+  // the live lists arrive.
+  const [prunedFor, setPrunedFor] = useState({ options: null, selection: null });
+  if (prunedFor.options !== facetOptions || prunedFor.selection !== selected) {
+    const pruned = pruneSelection(selected, facetOptions);
+    setPrunedFor({ options: facetOptions, selection: pruned });
+    if (pruned !== selected) setSelected(pruned);
+  }
 
   // Sorted, real problem names for the reachability picker's option list --
   // same source of truth ProblemGrid's own cards come from.

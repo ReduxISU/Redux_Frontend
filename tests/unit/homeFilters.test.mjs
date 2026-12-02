@@ -10,6 +10,7 @@ import { TAXONOMY } from "../../data/taxonomy.js";
 import {
   buildEmptySelection,
   hasUrlFilterParams,
+  pruneSelection,
   queryFromSelection,
   selectionFromQuery,
   selectionFromStored,
@@ -75,5 +76,36 @@ describe("homeFilters round trip", () => {
 
   test("empty params don't count as filters", () => {
     assert.equal(hasUrlFilterParams({ q: "", problemType: "" }), false);
+  });
+});
+
+describe("backend-only facets (Solver Type) in links and saved selections", () => {
+  test("a shared link keeps its Solver Type filter while the live list loads", () => {
+    const selection = selectionFromQuery({ solverType: "bruteForce,greedy" });
+    assert.deepEqual([...selection.solverType], ["bruteForce", "greedy"]);
+  });
+
+  test("a saved Solver Type selection loads too", () => {
+    const selection = selectionFromStored({ solverType: ["backtracking"] });
+    assert.deepEqual([...selection.solverType], ["backtracking"]);
+  });
+
+  test("a value that isn't shaped like an option key is dropped right away", () => {
+    const selection = selectionFromQuery({ solverType: "bruteForce,<script>,Exact" });
+    assert.deepEqual([...selection.solverType], ["bruteForce"]);
+  });
+
+  test("once the live list arrives, keys the backend doesn't have are dropped", () => {
+    const selection = selectionFromQuery({ solverType: "bruteForce,exact" });
+    const pruned = pruneSelection(selection, {
+      solverType: [{ key: "bruteForce" }, { key: "greedy" }],
+    });
+    assert.deepEqual([...pruned.solverType], ["bruteForce"]);
+  });
+
+  test("nothing is dropped before the live list arrives, and an unchanged selection is the same object", () => {
+    const selection = selectionFromQuery({ solverType: "bruteForce" });
+    assert.equal(pruneSelection(selection, { solverType: [] }), selection);
+    assert.equal(pruneSelection(selection, { solverType: [{ key: "bruteForce" }] }), selection);
   });
 });
