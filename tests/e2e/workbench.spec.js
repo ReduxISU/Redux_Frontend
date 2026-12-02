@@ -303,6 +303,27 @@ test("a problem opens on its declared solver and picture, and a link's choice st
   await expect(page.locator("#workbench-solver-value")).toHaveText("Max Cut Brute Force");
 });
 
+test("the address names a solver only when it isn't the declared default, so links round-trip (#359)", async ({
+  page,
+}) => {
+  // Exact Cover declares Exact Cover Brute Force, which is not first in its list. An untouched
+  // page keeps a bare address; picking the first solver names it, and reloading keeps it.
+  await page.route(VISUALIZE_REQUEST, (route) => route.fulfill({ json: [] }));
+  await gotoProblemDetail(page, "Exact Cover", { expect });
+  await expect(page.locator("#workbench-solver-value")).toHaveText("Exact Cover Brute Force");
+  await page.waitForTimeout(800);
+  expect(new URL(page.url()).searchParams.has("solver")).toBe(false);
+
+  await page.locator("#workbench-solver-button").click();
+  await page.locator("#workbench-solver-option-0").click();
+  const chosen = (await page.locator("#workbench-solver-value").innerText()).trim();
+  expect(chosen).not.toBe("Exact Cover Brute Force");
+  await expect.poll(() => new URL(page.url()).searchParams.get("solver")).toBe(chosen);
+
+  await page.reload();
+  await expect(page.locator("#workbench-solver-value")).toHaveText(chosen);
+});
+
 test("at phone width the column stacks: tabs on their own row, then each menu, then Solve", async ({
   page,
 }) => {

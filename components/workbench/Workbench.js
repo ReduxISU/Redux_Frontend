@@ -916,8 +916,17 @@ export default function Workbench({ problem, shareRef = null }) {
   }, [instance]);
 
   const lastSyncedRef = useRef(null);
-  const solverParam = solverIndex > 0 ? (solvers[solverIndex]?.name ?? null) : null;
-  const vizParam = vizIndex > 0 ? (visualizations[vizIndex]?.name ?? null) : null;
+  // #359: the address names a solver or picture only when it isn't the one the page opens on
+  // without a link (the declared default, else the first), so an untouched page keeps a bare
+  // address and a link to any other choice, the first included, opens on it.
+  const solverParam =
+    solverIndex !== menuStartIndex(solvers, null, problem.defaultSolverName)
+      ? (solvers[solverIndex]?.name ?? null)
+      : null;
+  const vizParam =
+    vizIndex !== menuStartIndex(visualizations, null, problem.defaultVisualizationName)
+      ? (visualizations[vizIndex]?.name ?? null)
+      : null;
   const defaultInstance = problem.defaultInstance ?? "";
   const instanceParam = debouncedInstance !== defaultInstance ? debouncedInstance : null;
   // #176: in Reduce, the target (a chained one too) and, when it is not the target's first, the
