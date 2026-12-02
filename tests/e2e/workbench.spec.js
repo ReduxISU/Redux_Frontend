@@ -280,6 +280,29 @@ test("a problem with nothing this site can draw falls back cleanly", async ({ pa
   expect(visualizeCalls).toBe(0);
 });
 
+test("a problem opens on its declared solver and picture, and a link's choice still wins (#359)", async ({
+  page,
+}) => {
+  // Max Cut's first solver and picture (QAOA) need the quantum service; the backend declares
+  // Max Cut Brute Force and Max Cut Visualization as its defaults, so the page opens on those.
+  const asked = [];
+  await page.route(VISUALIZE_REQUEST, (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("visualization"));
+    return route.fulfill({ json: [] });
+  });
+  await gotoProblemDetail(page, "Max Cut", { expect });
+  await expect(page.locator("#workbench-solver-value")).toHaveText("Max Cut Brute Force");
+  await expect(page.locator("#workbench-source-type-value")).toHaveText("Max Cut Visualization");
+  await expect.poll(() => asked).toEqual(["MaxCutVisualization"]);
+
+  // A link that names the picture opens on it instead.
+  await gotoProblemDetail(page, "Max Cut", { expect, viz: "Max Cut QAOA Quantum Circuit (D3)" });
+  await expect(page.locator("#workbench-source-type-value")).toHaveText(
+    "Max Cut QAOA Quantum Circuit (D3)",
+  );
+  await expect(page.locator("#workbench-solver-value")).toHaveText("Max Cut Brute Force");
+});
+
 test("at phone width the column stacks: tabs on their own row, then each menu, then Solve", async ({
   page,
 }) => {
