@@ -316,6 +316,8 @@ function buildReductions(
             targetVerifiers: buildVerifiers(verifiersByProblem?.[toCode], info, info[toCode] ?? {}),
             // #303 stage 2: the target problem's solvers, for Reduce's Solve step.
             targetSolvers: buildSolvers(solversByProblem?.[toCode], info),
+            // #359: the solver the target declares as its default, which that step opens on.
+            targetDefaultSolverName: info[toCode]?.defaultSolver?.solverName ?? null,
           });
         }
         if (toCode === problemCode) {
@@ -423,6 +425,10 @@ function buildProblem(problemCode, info, batches, codeToName) {
       info,
       visualizationTypesByInstance,
     ),
+    // #359: the solver and picture the backend declares as the problem's defaults, by display
+    // name, which the Algorithm and Visualization Type menus open on (lib/menuStart.js).
+    defaultSolverName: problemInfo.defaultSolver?.solverName ?? null,
+    defaultVisualizationName: problemInfo.defaultVisualization?.visualizationName ?? null,
     verifier: buildVerifier(verifiersByProblem[problemCode], info, problemInfo),
     verifiers: buildVerifiers(verifiersByProblem[problemCode], info, problemInfo),
     reductions: buildReductions(

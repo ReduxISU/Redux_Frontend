@@ -194,8 +194,12 @@ test("Check keeps the solved picture and its current step, and a new Run retires
   page,
 }) => {
   await answerCompute(page);
-  await gotoProblemDetail(page, PROBLEM, { expect });
+  // A second Run needs a randomized solver: with the Seed box blank its Run stays enabled, while
+  // a solver that isn't randomized reads Solved until something changes. #359: 3SAT opens on
+  // its declared 3SAT Backtracking, which isn't, so the link asks for PPZ.
+  await gotoProblemDetail(page, PROBLEM, { expect, solver: "PPZ Algorithm" });
   const solverName = ((await page.locator("#workbench-solver-value").textContent()) ?? "").trim();
+  expect(solverName).toBe("PPZ Algorithm");
 
   await page.locator("#workbench-run").click();
   const position = page.locator("#workbench-steps-position");
