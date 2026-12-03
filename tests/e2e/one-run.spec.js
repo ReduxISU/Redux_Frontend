@@ -9,8 +9,9 @@
 // before.
 //
 // Pinned to DFA Acceptance, like tests/e2e/picture-renderers.spec.js: it has two pictures with
-// renderers (the Table, first, and the Automaton) and a fast solver. The catalog comes from the
-// real backend; allInfo is only edited to give both visualizations their picture type, and
+// renderers (the Table and the Automaton) and a fast solver. #359: DFA opens on its declared
+// picture, the Automaton, so these tests ask for the Table by link (`?viz=`). The catalog comes
+// from the real backend; allInfo is only edited to give both visualizations their picture type, and
 // every compute request is answered here from the capture in tests/e2e/run-payloads.js, so CI
 // needs no backend with visualizeRun. Some tests edit the capture (named where they do) to get
 // steps a three-step run doesn't have.
@@ -88,10 +89,11 @@ async function answerCompute(page, { run = DFA_ONE_RUN } = {}) {
   return asked;
 }
 
+/** Opens DFA Acceptance on the Table, asked for by link (#359: it opens on the Automaton). */
 async function openDfa(page, options) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const asked = await answerCompute(page, options);
-  await gotoProblemDetail(page, PROBLEM, { expect });
+  await gotoProblemDetail(page, PROBLEM, { expect, viz: TABLE_NAME });
   await expect(page.locator(PICTURE)).toHaveAttribute("data-picture-type", "Table", {
     timeout: 20_000,
   });
@@ -495,8 +497,11 @@ test("SSSP's step table is drawn from the same run as its Layered Graph, on the 
     return route.fulfill({ json: { type, payload, frames } });
   });
   await page.route(SOLVE_REQUEST, (route) => route.fulfill({ json: SSSP_ONE_RUN.answer }));
-  await gotoProblemDetail(page, "Single Source Shortest Path Problem", { expect });
-  // The page opens on its first visualization, the step table.
+  // #359: SSSP opens on its declared picture, the Layered Graph, so the link asks for the table.
+  await gotoProblemDetail(page, "Single Source Shortest Path Problem", {
+    expect,
+    viz: "SSSP Table Visualization",
+  });
   await expect(page.locator(PICTURE)).toHaveAttribute("data-picture-type", "Table", {
     timeout: 20_000,
   });
