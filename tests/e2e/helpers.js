@@ -184,9 +184,17 @@ export function pickNarrowingOption(options, catalogSize, { excludeFacetKey } = 
  * compute specs are pinned to one named problem on purpose (see
  * tests/e2e/live-compute.spec.js's header for why), so they cannot use the
  * "whichever problem comes first" navigation the rest of the suite does.
+ *
+ * `viz` / `solver` name a Visualization Type / Algorithm by display name, sent as the link's
+ * `?viz=` / `?solver=`. #359: with neither, the page opens on the problem's declared defaults,
+ * so a test that needs a particular picture or solver asks for it here.
  */
-export async function gotoProblemDetail(page, problemName, { expect }) {
-  await page.goto(`/${encodeURIComponent(problemName)}`);
+export async function gotoProblemDetail(page, problemName, { expect, viz, solver }) {
+  const query = new URLSearchParams();
+  if (viz) query.set("viz", viz);
+  if (solver) query.set("solver", solver);
+  const search = query.size ? `?${query}` : "";
+  await page.goto(`/${encodeURIComponent(problemName)}${search}`);
   await expect(page.getByRole("heading", { level: 1, name: problemName })).toBeVisible({
     timeout: 20_000,
   });
