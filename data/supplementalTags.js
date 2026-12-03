@@ -50,10 +50,11 @@
 // -----------------------------------------------------------------------
 // Field precedence and shape
 // -----------------------------------------------------------------------
-// Only three fields live in this file (down from the four/five referenced in
+// Only two fields live in this file (down from the four/five referenced in
 // older comments -- Reduction Type was retargeted to real backend data on
 // 2026-09-02, issue #31, and needs no overlay entry at all; see
-// data/taxonomy.js's reductionType facet comment and REDUCTION_TYPE_MAP):
+// data/taxonomy.js's reductionType facet comment and REDUCTION_TYPE_MAP.
+// Computational Model was dropped altogether by #353, see below):
 //
 //   problemType        string[]  -- always a ONE-ELEMENT array. The real
 //                                   backend field (ReduxISU/Redux#396,
@@ -67,9 +68,6 @@
 //                                   than one value, so this mismatch stayed
 //                                   theoretical for this pass -- see the
 //                                   handback summary if that ever changes.
-//   computationalModel string    -- single value (taxonomy.js: multiValued
-//                                   false), omitted where not confidently
-//                                   knowable.
 //   complexityClass    string[]  -- ONLY present on genuinely quantum-
 //                                   complexity problems (the former
 //                                   `QuantumOracle` bucket). This is the
@@ -103,28 +101,13 @@
 // Unstructured Search -> BQP). Both match this issue's and #31's written
 // expectations exactly.
 //
-// computationalModel is fully hand-researched here (#396 doesn't touch this
-// facet at all). Default is "turingMachines" for ordinary classical
-// decision/optimization problems. Three exceptions, reasoned from each
-// problem's actual formal definition (queried from allInfo, not guessed):
-//   - DFA Acceptance, NFA Acceptance -> "automata" (the problem IS a finite-
-//     automaton acceptance question).
-//   - SAT, 3SAT -> "logicalFunctionalModels" (the problem IS a Boolean-
-//     formula satisfiability question).
-//   - Pump Scheduling Cost Minimization, Pump Scheduling Emergency
-//     Resilience -> "parallelDistributed" (deciding which of several pumps
-//     to run concurrently each hour -- a genuinely concurrent-resource
-//     problem, not just a sequential ordering one).
-//   - Deutsch, Deutsch Jozsa, Bernstein Vazirani, Simon's Problem,
-//     Unstructured Search -> "quantumModels" (the same 5 problems whose
-//     complexity class is quantum -- their formal definitions are stated
-//     directly in terms of oracle/black-box quantum functions).
-// Deliberately NOT quantum: Prime Factorization, despite Shor's Algorithm
-// being one of its solvers. Its formal definition (`{<i> | i is int}`) is a
-// plain classical decomposition problem; having a quantum solver available
-// doesn't change the problem's own computational model, any more than SAT
-// having a Grover-based solver (SATGroverSolver) makes SAT's model quantum.
-// See the handback summary -- this is a judgment call, not backend data.
+// computationalModel (a hand-researched Computational Model per problem:
+// Turing Machines, Automata, ...) used to live here too. Removed with its
+// facet by #353 (decided at the 2026-10-22 meeting, ReduxISU/Redux#931): the
+// backend has no such field and won't add one, 38 of the 49 problems were
+// "Turing Machines", the quantum problems are already picked out by their
+// quantum complexity classes, and "Automata" repeated the Automata and
+// Languages problem type.
 //
 // visualStyle (a per-visualization conceptual style, 12 hand-tagged labels
 // from #6 q3) used to live here too, as SUPPLEMENTAL_VISUAL_STYLE. Removed
@@ -136,128 +119,76 @@
 
 /**
  * @typedef {Object} SupplementalProblemTags
- * @property {string[]} problemType        One-element array; see file header.
- * @property {string} [computationalModel] Omitted where not confidently knowable.
- * @property {string[]} [complexityClass]  Quantum classes only; omitted elsewhere.
+ * @property {string[]} problemType       One-element array; see file header.
+ * @property {string[]} [complexityClass] Quantum classes only; omitted elsewhere.
  */
 
 /** @type {Object<string, SupplementalProblemTags>} */
 export const SUPPLEMENTAL_TAGS = {
-  "Feedback Arc Set": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
+  "Feedback Arc Set": { problemType: ["graphTheory"] },
   "Bernstein Vazirani": {
     problemType: ["miscellaneous"],
-    computationalModel: "quantumModels",
     complexityClass: ["eqp"],
   },
-  "Bin Packing": { problemType: ["storageAndRetrieval"], computationalModel: "turingMachines" },
-  Clique: { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "Clique Cover": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "Convex Hull": {
-    problemType: ["computationalGeometry"],
-    computationalModel: "turingMachines",
-  },
-  Cut: { problemType: ["networkDesign"], computationalModel: "turingMachines" },
+  "Bin Packing": { problemType: ["storageAndRetrieval"] },
+  Clique: { problemType: ["graphTheory"] },
+  "Clique Cover": { problemType: ["graphTheory"] },
+  "Convex Hull": { problemType: ["computationalGeometry"] },
+  Cut: { problemType: ["networkDesign"] },
   Deutsch: {
     problemType: ["miscellaneous"],
-    computationalModel: "quantumModels",
     complexityClass: ["eqp"],
   },
   "Deutsch Jozsa": {
     problemType: ["miscellaneous"],
-    computationalModel: "quantumModels",
     complexityClass: ["eqp"],
   },
-  "DFA Acceptance": { problemType: ["automataAndLanguages"], computationalModel: "automata" },
-  "Directed Hamiltonian Cycle": {
-    problemType: ["graphTheory"],
-    computationalModel: "turingMachines",
-  },
-  "3-Dimensional Matching": {
-    problemType: ["setsAndPartitions"],
-    computationalModel: "turingMachines",
-  },
-  "Dominating Set": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "Edit Distance": { problemType: ["storageAndRetrieval"], computationalModel: "turingMachines" },
-  "Exact Cover": { problemType: ["setsAndPartitions"], computationalModel: "turingMachines" },
-  "Graph Coloring": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "Hamiltonian Cycle": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "Hitting Set": { problemType: ["setsAndPartitions"], computationalModel: "turingMachines" },
-  "Independent Set": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "0-1 Integer Programming": {
-    problemType: ["mathematicalProgramming"],
-    computationalModel: "turingMachines",
-  },
-  "Job Sequencing": {
-    problemType: ["sequencingAndScheduling"],
-    computationalModel: "turingMachines",
-  },
-  "Knapsack (Binary)": {
-    problemType: ["mathematicalProgramming"],
-    computationalModel: "turingMachines",
-  },
-  "Lossless Data Compression": {
-    problemType: ["storageAndRetrieval"],
-    computationalModel: "turingMachines",
-  },
-  "Max Cut": { problemType: ["networkDesign"], computationalModel: "turingMachines" },
-  "Minimum Cut": { problemType: ["networkDesign"], computationalModel: "turingMachines" },
-  "Minimum Spanning Tree": {
-    problemType: ["networkDesign"],
-    computationalModel: "turingMachines",
-  },
-  "Minimum S-T Cut": { problemType: ["networkDesign"], computationalModel: "turingMachines" },
-  "NFA Acceptance": { problemType: ["automataAndLanguages"], computationalModel: "automata" },
-  "Feedback Node Set": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "N-Queens": { problemType: ["gamesAndPuzzles"], computationalModel: "turingMachines" },
-  Partition: { problemType: ["setsAndPartitions"], computationalModel: "turingMachines" },
-  "Prime Factorization": {
-    problemType: ["algebraAndNumberTheory"],
-    // Deliberately classical -- see file header "Deliberately NOT quantum".
-    computationalModel: "turingMachines",
-  },
-  "Pump Scheduling Cost Minimization": {
-    problemType: ["sequencingAndScheduling"],
-    computationalModel: "parallelDistributed",
-  },
-  "Pump Scheduling Emergency Resilience": {
-    problemType: ["sequencingAndScheduling"],
-    computationalModel: "parallelDistributed",
-  },
-  SAT: { problemType: ["logic"], computationalModel: "logicalFunctionalModels" },
-  "3SAT": { problemType: ["logic"], computationalModel: "logicalFunctionalModels" },
-  "Set Cover": { problemType: ["setsAndPartitions"], computationalModel: "turingMachines" },
+  "DFA Acceptance": { problemType: ["automataAndLanguages"] },
+  "Directed Hamiltonian Cycle": { problemType: ["graphTheory"] },
+  "3-Dimensional Matching": { problemType: ["setsAndPartitions"] },
+  "Dominating Set": { problemType: ["graphTheory"] },
+  "Edit Distance": { problemType: ["storageAndRetrieval"] },
+  "Exact Cover": { problemType: ["setsAndPartitions"] },
+  "Graph Coloring": { problemType: ["graphTheory"] },
+  "Hamiltonian Cycle": { problemType: ["graphTheory"] },
+  "Hitting Set": { problemType: ["setsAndPartitions"] },
+  "Independent Set": { problemType: ["graphTheory"] },
+  "0-1 Integer Programming": { problemType: ["mathematicalProgramming"] },
+  "Job Sequencing": { problemType: ["sequencingAndScheduling"] },
+  "Knapsack (Binary)": { problemType: ["mathematicalProgramming"] },
+  "Lossless Data Compression": { problemType: ["storageAndRetrieval"] },
+  "Max Cut": { problemType: ["networkDesign"] },
+  "Minimum Cut": { problemType: ["networkDesign"] },
+  "Minimum Spanning Tree": { problemType: ["networkDesign"] },
+  "Minimum S-T Cut": { problemType: ["networkDesign"] },
+  "NFA Acceptance": { problemType: ["automataAndLanguages"] },
+  "Feedback Node Set": { problemType: ["graphTheory"] },
+  "N-Queens": { problemType: ["gamesAndPuzzles"] },
+  Partition: { problemType: ["setsAndPartitions"] },
+  "Prime Factorization": { problemType: ["algebraAndNumberTheory"] },
+  "Pump Scheduling Cost Minimization": { problemType: ["sequencingAndScheduling"] },
+  "Pump Scheduling Emergency Resilience": { problemType: ["sequencingAndScheduling"] },
+  SAT: { problemType: ["logic"] },
+  "3SAT": { problemType: ["logic"] },
+  "Set Cover": { problemType: ["setsAndPartitions"] },
   "Simon's Problem": {
     problemType: ["miscellaneous"],
-    computationalModel: "quantumModels",
     complexityClass: ["bqp"],
   },
-  "Single Pair Shortest Path Problem": {
-    problemType: ["networkDesign"],
-    computationalModel: "turingMachines",
-  },
-  "Single Source Shortest Path Problem": {
-    problemType: ["networkDesign"],
-    computationalModel: "turingMachines",
-  },
-  "Steiner Tree": { problemType: ["networkDesign"], computationalModel: "turingMachines" },
-  "Strongly Connected Components": {
-    problemType: ["graphTheory"],
-    computationalModel: "turingMachines",
-  },
-  "Subset Sum": { problemType: ["setsAndPartitions"], computationalModel: "turingMachines" },
-  Sudoku: { problemType: ["gamesAndPuzzles"], computationalModel: "turingMachines" },
-  "Topological Sort": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "Traveling Salesperson": {
-    problemType: ["networkDesign"],
-    computationalModel: "turingMachines",
-  },
+  "Single Pair Shortest Path Problem": { problemType: ["networkDesign"] },
+  "Single Source Shortest Path Problem": { problemType: ["networkDesign"] },
+  "Steiner Tree": { problemType: ["networkDesign"] },
+  "Strongly Connected Components": { problemType: ["graphTheory"] },
+  "Subset Sum": { problemType: ["setsAndPartitions"] },
+  Sudoku: { problemType: ["gamesAndPuzzles"] },
+  "Topological Sort": { problemType: ["graphTheory"] },
+  "Traveling Salesperson": { problemType: ["networkDesign"] },
   "Unstructured Search": {
     problemType: ["miscellaneous"],
-    computationalModel: "quantumModels",
     complexityClass: ["bqp"],
   },
-  "Vertex Cover": { problemType: ["graphTheory"], computationalModel: "turingMachines" },
-  "Weighted Cut": { problemType: ["networkDesign"], computationalModel: "turingMachines" },
+  "Vertex Cover": { problemType: ["graphTheory"] },
+  "Weighted Cut": { problemType: ["networkDesign"] },
 };
 
 // Reduction Type: intentionally no entries anywhere in this file. Retargeted

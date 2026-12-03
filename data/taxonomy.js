@@ -25,10 +25,12 @@
 // rather than repeating the string literal.
 export const UNCLASSIFIED = "Unclassified";
 
-// The eight sidebar facets (#6, 2026-09-01: the mockup's ninth group, a
-// separate "Quantum Complexity Class" facet, was merged into Complexity
-// Class — see that facet's entry below; #299 later added Problem Variant,
-// the backend's Decision / Optimization split). Every facet here is a Home sidebar
+// The eight sidebar facets. #6 (2026-09-01) merged the mockup's separate
+// "Quantum Complexity Class" group into Complexity Class (see that facet's
+// entry below). #299 added Problem Variant, the backend's Decision /
+// Optimization split. #353 removed Computational Model: it had no backend
+// source, only hand-typed tags, and barely narrowed the list (decided at the
+// 2026-10-22 meeting, ReduxISU/Redux#931). Every facet here is a Home sidebar
 // filter; there are no detail-page-only facets in the ratified design
 // (ARCHITECTURE.md "The taxonomy gap").
 export const TAXONOMY = [
@@ -76,21 +78,6 @@ export const TAXONOMY = [
     options: [
       { key: "decision", label: "Decision" },
       { key: "optimization", label: "Optimization" },
-    ],
-  },
-  {
-    key: "computationalModel",
-    label: "Computational Model",
-    accentColor: "cyan",
-    sidebar: true,
-    // Single-valued, mutually exclusive (TAXONOMY_REFERENCE.md §2).
-    multiValued: false,
-    options: [
-      { key: "turingMachines", label: "Turing Machines" },
-      { key: "automata", label: "Automata" },
-      { key: "logicalFunctionalModels", label: "Logical/Functional Models" },
-      { key: "parallelDistributed", label: "Parallel/Distributed" },
-      { key: "quantumModels", label: "Quantum Models" },
     ],
   },
   {

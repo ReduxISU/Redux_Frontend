@@ -129,10 +129,9 @@ const LABELED_FACET_KEYS = LABELED_FACET_ROWS.map((row) => row.facetKey);
 // copies of the same lookup that could drift apart.
 
 // data/taxonomy.js's own shape-contract note (see pages/index.js's header
-// comment): every facet except computationalModel stores its problem-level
-// tag as an array even when `multiValued: false`. Normalizing here rather
-// than special-casing computationalModel lets every facet, base or added,
-// go through one TagRow.
+// comment): every facet stores its problem-level tag as an array even when
+// `multiValued: false`. Normalizing here anyway means a bare string or a
+// missing value still goes through the same TagRow as every other facet.
 function tagValueAsArray(tagValue) {
   if (Array.isArray(tagValue)) {
     return tagValue;

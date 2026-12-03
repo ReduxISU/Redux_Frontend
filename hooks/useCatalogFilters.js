@@ -20,9 +20,9 @@
 // solverComplexity, reductionType, reductionCost and visualizationType are
 // all stored as arrays at the problem level (aggregated across a problem's
 // several solver/reduction/visualization instances) despite being
-// `multiValued: false` — only computationalModel is truly a bare string.
-// Keying off `multiValued` instead would silently break OR-matching for
-// those four facets.
+// `multiValued: false`. Keying off `multiValued` instead would silently break
+// OR-matching for those four facets. (Computational Model was the one facet
+// stored as a bare string; #353 removed it.)
 //
 // Facet option counts are computed against the FULL index, not the
 // currently-filtered results — "how many problems if I add this filter,"
@@ -67,10 +67,9 @@ import { buildOptionsFromBackendNames, optionLabel, TAXONOMY } from "../data/tax
 
 // Facet keys backed by a real backend enum (one of the six
 // Navigation/*Types-and-friends endpoints, via hooks/useEnumCatalog.js).
-// computationalModel has no backend equivalent at all, and visualizationType
-// reads each visualization's backend `pictureType` but has no enum endpoint
-// listing every picture type (data/taxonomy.js's own facet comments), so
-// both are deliberately left out -- they always use their hardcoded
+// visualizationType reads each visualization's backend `pictureType` but has
+// no enum endpoint listing every picture type (data/taxonomy.js's own facet
+// comment), so it is deliberately left out -- it always uses its hardcoded
 // `options` array, unconditionally, per this task's own instructions.
 //
 // The value each key maps to is the matching property name on
@@ -124,8 +123,8 @@ function reachableAnyHops(graph, source) {
 }
 
 /**
- * @param {*} tagValue Either an array of option keys or a single option-key
- *   string (only computationalModel is ever a bare string — see file header).
+ * @param {*} tagValue An array of option keys. A single option-key string or
+ *   a missing value is tolerated too, as a one-element or empty list.
  * @returns {string[]}
  */
 function tagValueAsArray(tagValue) {
@@ -218,7 +217,7 @@ export function matchesSelectedFacets(tags, selected) {
 // backend-backed facets whenever useEnumCatalog() has actually resolved a
 // non-empty array for it, falling back to the facet's own hardcoded
 // `options` otherwise -- whether that's because the facet has no backend
-// enum endpoint (computationalModel, visualizationType), the live fetch
+// enum endpoint (visualizationType), the live fetch
 // hasn't resolved yet, it errored, or the endpoint returned nothing. This is
 // the "never regress to blank just because a fetch is in flight" rule this
 // task's instructions call for; it costs nothing on facets that were never
@@ -293,9 +292,9 @@ export function buildFacetOptions(index, enumCatalog) {
  *   object/loading state), supplying each backend-backed facet's live
  *   member-name array. Any facet whose array is missing, empty, or hasn't
  *   loaded yet falls back to that facet's hardcoded `options` from
- *   data/taxonomy.js — see `facetOptionList` above. computationalModel and
- *   visualizationType always use their hardcoded `options` regardless, since
- *   neither has a backend enum endpoint to list its options.
+ *   data/taxonomy.js — see `facetOptionList` above. visualizationType always
+ *   uses its hardcoded `options` regardless, since it has no backend enum
+ *   endpoint to list its options.
  * @returns {{
  *   results: Array<{name: string, tags: Object}>,
  *   facetOptions: Object,
