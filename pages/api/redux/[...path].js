@@ -125,6 +125,8 @@ const ALLOWED_ENDPOINTS = new Map([
   // #354: every tag value with its label and description (ReduxISU/Redux#1102). Replaces the
   // seven per-category lists (Navigation/ComplexityClasses, ...), which nothing reads any more.
   ["Navigation/TagVocabulary", ["GET", "HEAD"]],
+  // #1104: every gadget kind with its heading and explanation (ReduxISU/Redux#1104).
+  ["Navigation/GadgetKinds", ["GET", "HEAD"]],
   ["ProblemProvider/solve", ["POST"]],
   ["ProblemProvider/verify", ["POST"]],
   ["ProblemProvider/visualize", ["POST"]],

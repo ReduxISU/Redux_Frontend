@@ -4,8 +4,10 @@
 // (Reduce mode, after a run). Closed by default, titled "Gadgets (n)", and not rendered at all
 // when the reduction lists no gadgets (or the backend sends none: see lib/gadgets.js).
 //
-// Groups follow data/gadgetKinds.js (Bounds, Groups, Edge rules, Elements, then Palette and
-// Or-gadgets), each with its count and one-line explanation. A row reads source -> target with
+// Groups follow the backend's gadget kinds (GET /Navigation/GadgetKinds, hooks/useGadgetKinds.js,
+// #1104), in its order, each with its count and one-line explanation. Until the kinds arrive, or
+// if they can't be loaded, every gadget is listed in one group under a neutral heading
+// (lib/gadgets.js groupGadgets). A row reads source -> target with
 // the gadget's note under it; a group shows its first GADGET_ROW_LIMIT rows and a "Show all n"
 // button. Hovering or focusing a row tells the workbench which gadget to highlight on the two
 // pictures (`onHighlight`), and the row itself is marked while its gadget is the one drawn.
@@ -23,6 +25,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
 import { useState } from "react";
 import { GADGET_EMPTY_SIDE, GADGET_ROW_LIMIT, GADGETS_INTRO } from "../../../data/gadgetKinds";
+import { useGadgetKinds } from "../../../hooks/useGadgetKinds";
 import { describeGadget, gadgetIdName, groupGadgets } from "../../../lib/gadgets";
 import { paletteVars } from "../../theme";
 import { secondaryButtonSx } from "../layout";
@@ -136,9 +139,10 @@ export default function GadgetsSection({
     target: (id) => gadgetIdName(id, namers?.target ?? null, targetFrame),
   };
   const [showAll, setShowAll] = useState({});
+  const { kinds } = useGadgetKinds();
   if (!gadgets || gadgets.length === 0) return null;
 
-  const groups = groupGadgets(gadgets);
+  const groups = groupGadgets(gadgets, kinds);
   const bodyId = `${idPrefix}-body`;
 
   return (
@@ -230,9 +234,11 @@ export default function GadgetsSection({
                   {group.rows.length} {group.rows.length === 1 ? "gadget" : "gadgets"}
                 </Box>
               </Box>
-              <Box id={`${groupId}-about`} sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
-                {group.about}
-              </Box>
+              {group.about && (
+                <Box id={`${groupId}-about`} sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
+                  {group.about}
+                </Box>
+              )}
               <Box
                 component="ul"
                 id={`${groupId}-rows`}
