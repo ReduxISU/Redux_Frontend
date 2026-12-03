@@ -133,19 +133,28 @@ test("the Solver dropdown follows the listbox pattern and works from the keyboar
   const list = solverList(page);
   await expect(list).toBeFocused();
   await expect(list).toHaveAttribute("aria-labelledby", "workbench-solver-label");
-  await expect(list).toHaveAttribute("aria-activedescendant", "workbench-solver-option-0");
 
+  // #359: the page opens on the solver the backend declares as 3SAT's default, which need not
+  // be the first in the list, so the list opens on that option.
+  const declared = (await (await page.request.get("/api/redux/Navigation/Batch/allInfo")).json())
+    .SAT3?.defaultSolver?.solverName;
+  expect(before).toBe(declared);
   const names = await optionNames(page);
-  expect(names.length).toBeGreaterThan(1);
-  expect(names[0]).toBe(before);
+  const start = names.indexOf(before);
+  const next = start + 1;
+  expect(next).toBeLessThan(names.length);
+  await expect(list).toHaveAttribute("aria-activedescendant", `workbench-solver-option-${start}`);
 
   // Exactly one option is selected, and it is the one in the closed box.
   await expect(list.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
-  await expect(page.locator("#workbench-solver-option-0")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(`#workbench-solver-option-${start}`)).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 
   // Arrows, End and Home move the active option.
   await page.keyboard.press("ArrowDown");
-  await expect(list).toHaveAttribute("aria-activedescendant", "workbench-solver-option-1");
+  await expect(list).toHaveAttribute("aria-activedescendant", `workbench-solver-option-${next}`);
   await page.keyboard.press("End");
   await expect(list).toHaveAttribute(
     "aria-activedescendant",
@@ -171,21 +180,24 @@ test("the Solver dropdown follows the listbox pattern and works from the keyboar
   await page.keyboard.press("Enter");
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await expect(button).toBeFocused();
-  await expect(page.locator("#workbench-solver-value")).toHaveText(names[1]);
+  await expect(page.locator("#workbench-solver-value")).toHaveText(names[next]);
 
   // Reopened, the new choice is the selected (and marked) one.
   await page.keyboard.press("Enter");
   await expect(solverList(page)).toBeFocused();
-  await expect(page.locator("#workbench-solver-option-1")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("#workbench-solver-option-0")).toHaveAttribute(
+  await expect(page.locator(`#workbench-solver-option-${next}`)).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.locator(`#workbench-solver-option-${start}`)).toHaveAttribute(
     "aria-selected",
     "false",
   );
   const marks = await solverOptions(page).evaluateAll((options) =>
     options.map((option) => getComputedStyle(option).borderLeftColor),
   );
-  expect(marks[1]).not.toBe("rgba(0, 0, 0, 0)");
-  expect(marks[0]).toBe("rgba(0, 0, 0, 0)");
+  expect(marks[next]).not.toBe("rgba(0, 0, 0, 0)");
+  expect(marks[start]).toBe("rgba(0, 0, 0, 0)");
 
   // Space picks too.
   await page.keyboard.press("Home");
@@ -207,7 +219,11 @@ test("the closed box shows the chosen option's tags, and every option shows its 
   await expect(solverButton(page)).toHaveAttribute("aria-describedby", "workbench-solver-tags");
 
   await solverButton(page).click();
-  const optionTags = await page.locator("#workbench-solver-option-0-tags > span").allTextContents();
+  // The chosen option's tags (#359: 3SAT opens on its declared solver, not the first).
+  const chosenId = await solverList(page)
+    .locator('[role="option"][aria-selected="true"]')
+    .getAttribute("id");
+  const optionTags = await page.locator(`#${chosenId}-tags > span`).allTextContents();
   // The open list has room for more (TaggedSelect's listTags): it starts with the closed box's
   // tags, in order, and may list more after them.
   expect(optionTags.slice(0, closed.length)).toEqual(closed);
