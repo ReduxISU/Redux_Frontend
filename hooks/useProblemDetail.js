@@ -49,14 +49,9 @@
 // and rejected (a generic decision-problem answer sentence).
 
 import { useEffect, useState } from "react";
-import { mergeProblemInfoTags } from "../data/mergeSupplementalTags";
+import { problemInfoTags } from "../data/problemTags";
 import { tagList } from "../data/tagList";
-import {
-  backendOptionKeys,
-  REDUCTION_COST_MAP,
-  REDUCTION_TYPE_MAP,
-  SOLVER_COMPLEXITY_MAP,
-} from "../data/taxonomy";
+import { backendOptionKeys } from "../data/taxonomy";
 import { buildKeyToName, findProblemKey, problemDisplayName } from "../lib/problemNames";
 import { findChains } from "../lib/reductionChain";
 import {
@@ -82,7 +77,7 @@ function slugify(name) {
 // human-readable solverName ("Clique Brute Force Solver") the UI shows.
 //
 // #229: the raw backend fields the workbench's Solver dropdown tags and info card read are
-// carried too: `description` (solverDefinition), `solverTypeNames` and `complexityBucketName`
+// carried too: `description` (solverDefinition), `solverTypeNames` and `complexityGroupName`
 // (the backend's own enum members, labelled through data/taxonomy.js's backendEnumLabel),
 // and `timeComplexity` / `spaceComplexity` (see normalizeComplexity). No solver declares
 // `spaceComplexity` yet, so it is null today.
@@ -113,28 +108,19 @@ function buildSolvers(solverClassNames, info) {
     return {
       className,
       name: solverInfo.solverName ?? className,
-      types: backendOptionKeys("solverType", solverTypeNames),
-      complexityBucket: SOLVER_COMPLEXITY_MAP[solverInfo.complexityBucket],
+      types: backendOptionKeys(solverTypeNames),
+      // #354: the backend's running-time group for the solver (ReduxISU/Redux#1103), as an
+      // option key, the Solver Complexity filter's own key for it.
+      complexityGroup: backendOptionKeys([solverInfo.complexityGroup])[0],
       bigO: solverInfo.complexity || undefined,
       description: solverInfo.solverDefinition || "",
       solverTypeNames,
-      complexityBucketName: solverInfo.complexityBucket ?? null,
+      complexityGroupName: solverInfo.complexityGroup ?? null,
       timeComplexity: normalizeComplexity(solverInfo.timeComplexity),
       spaceComplexity: normalizeComplexity(solverInfo.spaceComplexity),
       credits: creditsOf(solverInfo),
     };
   });
-}
-
-/**
- * #299: a raw backend tag list's option keys through one of data/taxonomy.js's translation
- * maps, in the list's order, with unmapped members ("Unclassified") and repeats dropped.
- * @param {string[]} names
- * @param {Object} map e.g. REDUCTION_TYPE_MAP.
- * @returns {string[]}
- */
-function mappedKeys(names, map) {
-  return Array.from(new Set(names.map((name) => map[name]).filter(Boolean)));
 }
 
 /**
@@ -282,8 +268,8 @@ function buildReductions(
           const [targetVisualization] = targetVisualizations;
           to.push({
             target: codeToName.get(toCode) ?? problemDisplayName(info, toCode),
-            cost: REDUCTION_COST_MAP[edge.cost],
-            types: mappedKeys(reductionTypeNames, REDUCTION_TYPE_MAP),
+            cost: backendOptionKeys([edge.cost])[0],
+            types: backendOptionKeys(reductionTypeNames),
             className: edge.className,
             // The reduction's own declared display name (IReduction.reductionName, e.g.
             // "Karp Reduction: Vertex Cover to Set Cover") -- same `?? className`
@@ -303,8 +289,9 @@ function buildReductions(
             // `description` is its reductionDefinition.
             costName: edge.cost ?? null,
             reductionTypeNames,
-            complexityBucketName:
-              edge.complexityBucket ?? info[edge.className]?.complexityBucket ?? null,
+            // #354: the reduction's running-time group (ReduxISU/Redux#1103).
+            complexityGroupName:
+              edge.complexityGroup ?? info[edge.className]?.complexityGroup ?? null,
             bigO: info[edge.className]?.complexity || "",
             description: info[edge.className]?.reductionDefinition || "",
             credits: creditsOf(info[edge.className]),
@@ -323,8 +310,8 @@ function buildReductions(
         if (toCode === problemCode) {
           from.push({
             source: codeToName.get(fromCode) ?? problemDisplayName(info, fromCode),
-            cost: REDUCTION_COST_MAP[edge.cost],
-            types: mappedKeys(reductionTypeNames, REDUCTION_TYPE_MAP),
+            cost: backendOptionKeys([edge.cost])[0],
+            types: backendOptionKeys(reductionTypeNames),
           });
         }
       }
@@ -351,13 +338,13 @@ function buildReductions(
 /**
  * #229: the facts the To dropdown's tags and info card show about a reduction's target
  * problem: its one-line definition and its complexity class and problem type, resolved the
- * same way as this problem's own title-row tags (mergeProblemInfoTags), so the two can never
+ * same way as this problem's own title-row tags (problemInfoTags), so the two can never
  * disagree. #299: plus its Decision / Optimization variant, every tag in each list.
  */
 function buildTargetProblem(problemCode, info, codeToName) {
   const problemInfo = info[problemCode] ?? {};
   const name = codeToName.get(problemCode) ?? problemDisplayName(info, problemCode);
-  const tags = mergeProblemInfoTags(name, problemInfo);
+  const tags = problemInfoTags(problemInfo);
   return {
     name,
     description: problemInfo.problemDefinition || "",
@@ -381,13 +368,12 @@ function buildProblem(problemCode, info, batches, codeToName) {
   const contributors = Array.isArray(problemInfo.contributors) ? problemInfo.contributors : [];
 
   // Only the badge row (pages/[problem].js's H1 complexity/problem-type/
-  // variant chips) reads `tags` -- same real-value-then-overlay-then-
-  // Unclassified precedence useCatalogIndex.js uses for the whole catalog
-  // (mergeProblemInfoTags, #299), called here with just this one problem's
+  // variant chips) reads `tags` -- read the same way useCatalogIndex.js reads
+  // them for the whole catalog (problemInfoTags, #299), called here with just this one problem's
   // own info so the detail page's badges can never disagree with the card
   // grid's for the same problem.
   const name = codeToName.get(problemCode) ?? problemDisplayName(info, problemCode);
-  const tags = mergeProblemInfoTags(name, problemInfo);
+  const tags = problemInfoTags(problemInfo);
 
   return {
     name,

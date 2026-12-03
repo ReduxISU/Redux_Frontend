@@ -5,7 +5,7 @@
 // (ProblemProvider/reduce), each with a `gadgetKind` from Redux's shared GadgetKind list,
 // serialized as a camelCase string ("bound", "group", "edgeRule", "element", "palette",
 // "orGadget"). The labels and one-line explanations live here, not in the component, so a
-// naming change is a one-file change (the same rule data/taxonomy.js follows for tags).
+// naming change is a one-file change.
 //
 // Order and wording follow the workbench mockup (v38): Bounds, Groups, Edge rules, Elements,
 // then Palette and Or-gadget, which only some reductions use. A kind Redux adds later that is

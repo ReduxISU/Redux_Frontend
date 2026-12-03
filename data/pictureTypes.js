@@ -4,7 +4,8 @@
 // Navigation/Batch/allInfo), for the Visualization Type info card. The backend sends what a
 // visualization is (`visualizationDefinition`) and which picture type it draws, but nothing
 // about what a picture type is good for, so that one line per type lives here. Labels for the
-// types themselves are in data/taxonomy.js (PICTURE_TYPE_LABELS).
+// types themselves are in data/taxonomy.js (pictureTypeLabel). Like the picture-type maps there,
+// this is a frontend copy kept until picture types come from the backend (ReduxISU/Redux#841).
 //
 // Each entry: `draws` says what the picture looks like, `bestFor` what it helps with. Written
 // from the visualizations that use each type today; keep them general enough to hold for any

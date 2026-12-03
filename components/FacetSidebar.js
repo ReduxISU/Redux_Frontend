@@ -15,21 +15,18 @@
 //
 // Prop shape (T24/#33, which computes real counts, hasn't started — this
 // component only consumes the shape, never data/fixtures.js directly):
-//   facetOptions: { [facetKey]: [{ key, label, count }] }
+//   facetOptions: { [facetKey]: [{ key, label, description, group, count }] | null }
 //   selected:     { [facetKey]: Set<optionKey> }
 //   onChange(facetKey, nextSelectedSet)
 //   onClearFilters()
 //
-// T29 (#38): `loading` (default false) swaps each option's real `count` for
-// a skeleton bar. Every facet's own option list is static (data/taxonomy.js,
-// not the backend) so the checkboxes and labels themselves render
-// immediately either way -- only the per-option counts are backend-derived
-// and start at 0 for everything while useCatalogIndex's index Map is still
-// empty. Rendering those real zeros during the fetch would be exactly the
-// "loading state briefly shows a wrong count" bug T29's done-when warns
-// about (every option would flash "(0)" and then jump to its real count),
-// so this replaces the count text with a placeholder of about the same
-// width instead of a number that's about to be wrong.
+// T29 (#38), #354: every facet's values come from the backend's tag vocabulary
+// (hooks/useTagVocabulary.js) and their counts from the catalog. While either is
+// still loading (`vocabularyLoading`, `loading`) a group shows placeholder rows,
+// not a list of values that is about to change or counts that read "(0)" for a
+// moment. If the vocabulary could not be loaded the group says so. Only values
+// at least one problem has are listed (plus any the visitor has selected), and
+// each value's backend description shows as a tooltip.
 
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import Box from "@mui/material/Box";
@@ -39,13 +36,71 @@ import Divider from "@mui/material/Divider";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormGroup from "@mui/material/FormGroup";
 import Skeleton from "@mui/material/Skeleton";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { TAXONOMY } from "../data/taxonomy";
+import { visuallyHiddenSx } from "./pictures/pictureSx";
 import ReductionReachabilityFilter from "./ReductionReachabilityFilter";
 import { getFacetTagColors } from "./theme";
 
-function FacetFilterGroup({ facet, options, selected, onChange, loading }) {
+// One checkbox. #354: the backend's description of the value shows as a tooltip on hover or
+// keyboard focus, and is the checkbox's accessible description for screen readers.
+function OptionRow({ facetKey, option, checked, onToggle }) {
+  const { key: optionKey, label, description, count } = option;
+  const optionId = `facet-${facetKey}-option-${optionKey}`;
+  const descriptionId = `${optionId}-description`;
+  const row = (
+    <FormControlLabel
+      // #156: a zero-count option (only ever a selected one) is dimmed by color
+      // (text.disabled, still 4.5:1), not opacity.
+      sx={{
+        mx: 0,
+        "& .MuiFormControlLabel-label": {
+          color: count === 0 ? "text.disabled" : undefined,
+        },
+      }}
+      control={
+        <Checkbox
+          id={optionId}
+          value={optionKey}
+          size="small"
+          checked={checked}
+          onChange={onToggle}
+          // T30 (#39): a machine-readable count, so a Playwright spec can pick "an option with
+          // a nonzero count" without parsing it back out of the rendered "(N)" label text.
+          slotProps={{
+            input: {
+              "data-count": count,
+              "aria-describedby": description ? descriptionId : undefined,
+            },
+          }}
+        />
+      }
+      label={
+        <Typography variant="body2" component="span">
+          {label}{" "}
+          <Box component="span" sx={{ color: "text.secondary" }}>
+            ({count})
+          </Box>
+          {description && (
+            <Box component="span" id={descriptionId} sx={visuallyHiddenSx}>
+              {description}
+            </Box>
+          )}
+        </Typography>
+      }
+    />
+  );
+  if (!description) return row;
+  return (
+    <Tooltip title={description} placement="right" enterDelay={400} arrow>
+      {row}
+    </Tooltip>
+  );
+}
+
+function FacetFilterGroup({ facet, options, selected, onChange, loading, vocabularyLoading }) {
   const [expanded, setExpanded] = useState(false);
   const toggleId = `facet-${facet.key}-toggle`;
   const listId = `facet-${facet.key}-options`;
@@ -68,6 +123,70 @@ function FacetFilterGroup({ facet, options, selected, onChange, loading }) {
   // selections reads unambiguously (e.g. "Visualization Type, 1 selected").
   const accessibleName =
     !expanded && selectedCount > 0 ? `${facet.label}, ${selectedCount} selected` : facet.label;
+
+  // #354: the values come from the backend's tag vocabulary. `options` is null until it
+  // arrives, and the counts need the catalog, so either still loading shows a placeholder,
+  // never a guessed list. Only values some problem has are listed (useCatalogFilters.js's
+  // buildFacetOptions), so an empty list means nothing is tagged with this category yet.
+  const renderOptions = () => {
+    if (loading || (options === null && vocabularyLoading)) {
+      return (
+        <Box id={`facet-${facet.key}-loading`} role="status" aria-label="Loading values">
+          <Skeleton variant="text" width="70%" />
+          <Skeleton variant="text" width="55%" />
+          <Skeleton variant="text" width="62%" />
+        </Box>
+      );
+    }
+    if (options === null) {
+      return (
+        <Typography
+          id={`facet-${facet.key}-unavailable`}
+          variant="body2"
+          sx={{ color: "text.secondary", fontStyle: "italic" }}
+        >
+          {"Couldn't load these values from the backend"}
+        </Typography>
+      );
+    }
+    if (options.length === 0) {
+      return (
+        <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+          No problems have one yet
+        </Typography>
+      );
+    }
+    const rows = [];
+    let previousGroup = null;
+    for (const option of options) {
+      // A category whose values come in groups (Complexity Class: Classical, Quantum) gets a
+      // small heading where each group starts.
+      if (option.group && option.group !== previousGroup) {
+        rows.push(
+          <Typography
+            key={`group-${option.group}`}
+            id={`facet-${facet.key}-group-${option.group}`}
+            variant="caption"
+            component="p"
+            sx={{ color: "text.secondary", fontWeight: 600, mt: rows.length > 0 ? 0.75 : 0 }}
+          >
+            {option.group}
+          </Typography>,
+        );
+      }
+      previousGroup = option.group ?? previousGroup;
+      rows.push(
+        <OptionRow
+          key={option.key}
+          facetKey={facet.key}
+          option={option}
+          checked={selected.has(option.key)}
+          onToggle={() => toggleOption(option.key)}
+        />,
+      );
+    }
+    return rows;
+  };
 
   return (
     <Box>
@@ -163,60 +282,7 @@ function FacetFilterGroup({ facet, options, selected, onChange, loading }) {
           pl: 3,
         }}
       >
-        {options.length === 0 ? (
-          <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>
-            No values available
-          </Typography>
-        ) : (
-          options.map(({ key: optionKey, label: optionLabel, count }) => {
-            const optionId = `facet-${facet.key}-option-${optionKey}`;
-            return (
-              <FormControlLabel
-                key={optionKey}
-                // #156: a zero-count option is dimmed by color (text.disabled, still 4.5:1), not opacity.
-                sx={{
-                  mx: 0,
-                  "& .MuiFormControlLabel-label": {
-                    color: !loading && count === 0 ? "text.disabled" : undefined,
-                  },
-                }}
-                control={
-                  <Checkbox
-                    id={optionId}
-                    value={optionKey}
-                    size="small"
-                    checked={selected.has(optionKey)}
-                    onChange={() => toggleOption(optionKey)}
-                    // T30 (#39): a machine-readable count, so a Playwright
-                    // spec can pick "an option with a nonzero count" without
-                    // parsing it back out of the rendered "(N)" label text --
-                    // the done-when wants tests keyed to stable attributes,
-                    // not text scraping, and the label's own wording is
-                    // free to change without breaking that.
-                    slotProps={{ input: { "data-count": count } }}
-                  />
-                }
-                label={
-                  <Typography variant="body2" component="span">
-                    {optionLabel}{" "}
-                    {loading ? (
-                      <Skeleton
-                        component="span"
-                        variant="text"
-                        width={22}
-                        sx={{ display: "inline-block", verticalAlign: "middle" }}
-                      />
-                    ) : (
-                      <Box component="span" sx={{ color: "text.secondary" }}>
-                        ({count})
-                      </Box>
-                    )}
-                  </Typography>
-                }
-              />
-            );
-          })
-        )}
+        {renderOptions()}
       </FormGroup>
     </Box>
   );
@@ -243,6 +309,7 @@ export default function FacetSidebar({
   onChange,
   onClearFilters,
   loading = false,
+  vocabularyLoading = false,
   problemNames = [],
   codeToName,
   reachabilitySource = null,
@@ -272,10 +339,11 @@ export default function FacetSidebar({
           {index > 0 && <Divider />}
           <FacetFilterGroup
             facet={facet}
-            options={facetOptions[facet.key] ?? []}
+            options={facetOptions[facet.key] ?? null}
             selected={selected[facet.key] ?? new Set()}
             onChange={(next) => onChange(facet.key, next)}
             loading={loading}
+            vocabularyLoading={vocabularyLoading}
           />
         </Box>
       ))}

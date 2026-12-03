@@ -2,11 +2,14 @@
 //
 // The Home page's filter selection read from and written to the URL (#150) and localStorage
 // (#154), lib/homeFilters.js. #353 removed the Computational Model facet: a link or a saved
-// value from before then must still open the page, with that filter ignored.
+// value from before then must still open the page, with that filter ignored. #354: every
+// facet's values come from the backend's tag vocabulary, so a link keeps any well-formed key
+// until the vocabulary arrives, then drops the keys the backend doesn't have.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
-import { TAXONOMY } from "../../data/taxonomy.js";
+import { normalizeTagVocabulary, TAXONOMY } from "../../data/taxonomy.js";
 import {
   buildEmptySelection,
   hasUrlFilterParams,
@@ -18,6 +21,10 @@ import {
 } from "../../lib/homeFilters.js";
 
 const STALE_QUERY = { computationalModel: "turingMachines,quantumModels" };
+
+const VOCABULARY = normalizeTagVocabulary(
+  JSON.parse(readFileSync(new URL("./tagVocabulary.fixture.json", import.meta.url), "utf8")),
+);
 
 describe("Computational Model is gone (#353)", () => {
   test("the taxonomy has no Computational Model facet", () => {
@@ -69,9 +76,14 @@ describe("homeFilters round trip", () => {
     assert.deepEqual(selectionFromStored(selectionToStored(selection)), selection);
   });
 
-  test("unknown option keys within a known facet are dropped", () => {
+  test("unknown option keys are dropped once the vocabulary arrives", () => {
     const selection = selectionFromQuery({ problemType: "logic,noSuchType" });
-    assert.deepEqual([...selection.problemType], ["logic"]);
+    assert.deepEqual([...pruneSelection(selection, VOCABULARY).problemType], ["logic"]);
+  });
+
+  test("an unknown picture type is dropped right away (its list is still here, #841)", () => {
+    const selection = selectionFromQuery({ visualizationType: "graph,noSuchPicture" });
+    assert.deepEqual([...selection.visualizationType], ["graph"]);
   });
 
   test("empty params don't count as filters", () => {
@@ -79,8 +91,8 @@ describe("homeFilters round trip", () => {
   });
 });
 
-describe("backend-only facets (Solver Type) in links and saved selections", () => {
-  test("a shared link keeps its Solver Type filter while the live list loads", () => {
+describe("backend facets in links and saved selections", () => {
+  test("a shared link keeps its Solver Type filter while the vocabulary loads", () => {
     const selection = selectionFromQuery({ solverType: "bruteForce,greedy" });
     assert.deepEqual([...selection.solverType], ["bruteForce", "greedy"]);
   });
@@ -95,17 +107,20 @@ describe("backend-only facets (Solver Type) in links and saved selections", () =
     assert.deepEqual([...selection.solverType], ["bruteForce"]);
   });
 
-  test("once the live list arrives, keys the backend doesn't have are dropped", () => {
+  test("once the vocabulary arrives, keys the backend doesn't have are dropped", () => {
     const selection = selectionFromQuery({ solverType: "bruteForce,exact" });
-    const pruned = pruneSelection(selection, {
-      solverType: [{ key: "bruteForce" }, { key: "greedy" }],
-    });
-    assert.deepEqual([...pruned.solverType], ["bruteForce"]);
+    assert.deepEqual([...pruneSelection(selection, VOCABULARY).solverType], ["bruteForce"]);
   });
 
-  test("nothing is dropped before the live list arrives, and an unchanged selection is the same object", () => {
-    const selection = selectionFromQuery({ solverType: "bruteForce" });
-    assert.equal(pruneSelection(selection, { solverType: [] }), selection);
-    assert.equal(pruneSelection(selection, { solverType: [{ key: "bruteForce" }] }), selection);
+  test("a value the backend has stays selected even if nothing is tagged with it", () => {
+    const selection = selectionFromQuery({ solverComplexity: "constant" });
+    assert.equal(pruneSelection(selection, VOCABULARY), selection);
+  });
+
+  test("nothing is dropped before the vocabulary arrives, and an unchanged selection is the same object", () => {
+    const selection = selectionFromQuery({ solverType: "bruteForce,exact" });
+    assert.equal(pruneSelection(selection, null), selection);
+    const known = selectionFromQuery({ solverType: "bruteForce" });
+    assert.equal(pruneSelection(known, VOCABULARY), known);
   });
 });

@@ -38,6 +38,7 @@ import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo } from "react";
+import { backendEnumLabel } from "../data/taxonomy";
 import {
   COMPUTE_CANCELLED,
   COMPUTE_DONE,
@@ -45,6 +46,7 @@ import {
   COMPUTE_RUNNING,
   useComputeRequest,
 } from "../hooks/useComputeRequest";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import { problemOptionFilter } from "../lib/problemNames";
 import { REDUX_API_BASE_URL, requestReductionPath } from "../lib/redux";
 import ComputeStatus from "./detail/ComputeStatus";
@@ -54,20 +56,6 @@ const SOURCE_INPUT_ID = "reduction-path-source-input";
 const TARGET_INPUT_ID = "reduction-path-target-input";
 const HOP_LIST_ID = "reduction-path-hop-list";
 const STATUS_ID_PREFIX = "reduction-path-lookup";
-
-// Wire values (Interfaces/ReductionCost.cs) -> display copy. "HigherPolynomial" is the
-// one wire value that doesn't already read as English on its own.
-const COST_LABELS = {
-  Linear: "Linear",
-  Quadratic: "Quadratic",
-  Cubic: "Cubic",
-  HigherPolynomial: "Higher polynomial",
-  Unclassified: "Unclassified",
-};
-
-function costLabel(cost) {
-  return COST_LABELS[cost] ?? cost;
-}
 
 /**
  * @param {Object} props
@@ -109,6 +97,9 @@ export default function ReductionPathFinder({
 }) {
   const lookup = useComputeRequest({ subject: "problem pair" });
   const { start, reset } = lookup;
+  // #354: each hop's cost is labelled from the backend's tag vocabulary.
+  const { vocabulary } = useTagVocabulary();
+  const costLabel = (cost) => backendEnumLabel(vocabulary, "reductionCost", cost) ?? "Unclassified";
 
   // Reverse of codeToName -- built locally rather than threaded down as its own prop,
   // since codeToName is the map useCatalogIndex already owns and this is the only

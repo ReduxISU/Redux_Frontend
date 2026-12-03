@@ -1,0 +1,396 @@
+{
+  "problemType": [
+    {
+      "name": "GraphTheory",
+      "label": "Graph Theory",
+      "description": "Problems about the structure of a graph, such as covering, coloring, matching or ordering its vertices and edges.",
+      "group": null
+    },
+    {
+      "name": "NetworkDesign",
+      "label": "Network Design",
+      "description": "Designing or analyzing a network, such as spanning trees, cuts and connectivity, routing, or flow.",
+      "group": null
+    },
+    {
+      "name": "SetsAndPartitions",
+      "label": "Sets and Partitions",
+      "description": "Partitioning, covering or matching the elements of a set or of a family of sets.",
+      "group": null
+    },
+    {
+      "name": "StorageAndRetrieval",
+      "label": "Storage and Retrieval",
+      "description": "Storing, compressing or comparing data, such as strings and files.",
+      "group": null
+    },
+    {
+      "name": "SequencingAndScheduling",
+      "label": "Sequencing and Scheduling",
+      "description": "Ordering or scheduling tasks or jobs over time or across limited resources.",
+      "group": null
+    },
+    {
+      "name": "MathematicalProgramming",
+      "label": "Mathematical Programming",
+      "description": "Finding the best value of a goal under constraints, such as linear and integer programming.",
+      "group": null
+    },
+    {
+      "name": "AlgebraAndNumberTheory",
+      "label": "Algebra and Number Theory",
+      "description": "Numeric and algebraic problems, such as factoring numbers and modular arithmetic.",
+      "group": null
+    },
+    {
+      "name": "GamesAndPuzzles",
+      "label": "Games and Puzzles",
+      "description": "Games and puzzles, such as Sudoku or placing queens on a chessboard.",
+      "group": null
+    },
+    {
+      "name": "Logic",
+      "label": "Logic",
+      "description": "Problems about Boolean formulas, such as satisfiability (SAT).",
+      "group": null
+    },
+    {
+      "name": "AutomataAndLanguages",
+      "label": "Automata and Languages",
+      "description": "Problems about formal languages and automata, such as whether a machine accepts a string.",
+      "group": null
+    },
+    {
+      "name": "ProgramOptimization",
+      "label": "Program Optimization",
+      "description": "Problems from compiling and optimizing programs, such as register allocation and code generation.",
+      "group": null
+    },
+    {
+      "name": "ComputationalGeometry",
+      "label": "Computational Geometry",
+      "description": "Problems about points, lines and shapes, such as the convex hull or the closest pair of points.",
+      "group": null
+    },
+    {
+      "name": "Miscellaneous",
+      "label": "Miscellaneous",
+      "description": "Fits no other category, including problems from outside this classic taxonomy, such as the quantum promise problems.",
+      "group": null
+    }
+  ],
+  "problemVariant": [
+    {
+      "name": "Decision",
+      "label": "Decision",
+      "description": "Asks a yes-or-no question, usually against a bound in the instance (\"is there a vertex cover of size at most k?\").",
+      "group": null
+    },
+    {
+      "name": "Optimization",
+      "label": "Optimization",
+      "description": "Asks for the best value or object (\"find the smallest vertex cover\"), with no bound in the instance.",
+      "group": null
+    }
+  ],
+  "complexityClass": [
+    {
+      "name": "P",
+      "label": "P",
+      "description": "Can be solved in polynomial time: the work grows at most like a fixed power of the input size.",
+      "group": "Classical"
+    },
+    {
+      "name": "NP",
+      "label": "NP",
+      "description": "A proposed solution can be checked in polynomial time. This tag marks problems in NP that are not known to be in P or to be NP-Complete (integer factorization, for example).",
+      "group": "Classical"
+    },
+    {
+      "name": "NPComplete",
+      "label": "NP-Complete",
+      "description": "In NP, and every problem in NP reduces to it in polynomial time, which makes it one of the hardest problems in NP.",
+      "group": "Classical"
+    },
+    {
+      "name": "NPHard",
+      "label": "NP-Hard",
+      "description": "At least as hard as every problem in NP: every NP problem reduces to it in polynomial time. Unlike NP-Complete, it need not be in NP itself (an optimization problem, for example).",
+      "group": "Classical"
+    },
+    {
+      "name": "EQP",
+      "label": "EQP",
+      "description": "Exact Quantum Polynomial time: solvable by a quantum computer in polynomial time with no chance of error. The quantum analog of P.",
+      "group": "Quantum"
+    },
+    {
+      "name": "BQP",
+      "label": "BQP",
+      "description": "Bounded-error Quantum Polynomial time: solvable by a quantum computer in polynomial time, with a small chance of error on every input.",
+      "group": "Quantum"
+    },
+    {
+      "name": "QCMA",
+      "label": "QCMA",
+      "description": "Quantum Classical Merlin-Arthur: a \"yes\" answer has a short proof, made of ordinary bits, that a quantum computer can check in polynomial time with high probability.",
+      "group": "Quantum"
+    },
+    {
+      "name": "QMA",
+      "label": "QMA",
+      "description": "Quantum Merlin-Arthur, the quantum analog of NP: a \"yes\" answer has a short quantum proof that a quantum computer can check in polynomial time with high probability.",
+      "group": "Quantum"
+    },
+    {
+      "name": "QIP",
+      "label": "QIP",
+      "description": "Quantum Interactive Polynomial time: a polynomial-time quantum checker is convinced of a \"yes\" answer by exchanging a polynomial number of messages with one all-powerful quantum prover.",
+      "group": "Quantum"
+    },
+    {
+      "name": "MIPStar",
+      "label": "MIP*",
+      "description": "Multi-prover Interactive Proofs with entanglement: several all-powerful provers, who cannot talk to each other but share quantum entanglement, convince a polynomial-time checker of a \"yes\" answer by exchanging messages with it.",
+      "group": "Quantum"
+    }
+  ],
+  "solverType": [
+    {
+      "name": "BruteForce",
+      "label": "Brute Force",
+      "description": "Tries every possible candidate solution, one by one, without skipping any.",
+      "group": null
+    },
+    {
+      "name": "Greedy",
+      "label": "Greedy",
+      "description": "Builds a solution one step at a time, always taking the choice that looks best right now and never undoing it.",
+      "group": null
+    },
+    {
+      "name": "DynamicProgramming",
+      "label": "Dynamic Programming",
+      "description": "Splits the problem into overlapping smaller subproblems, solves each one once, and stores the answers in a table to build up the full solution.",
+      "group": null
+    },
+    {
+      "name": "Approximation",
+      "label": "Approximation",
+      "description": "Runs in polynomial time and returns a solution proven to be within a guaranteed factor of the best one.",
+      "group": null
+    },
+    {
+      "name": "Heuristic",
+      "label": "Heuristic",
+      "description": "Follows a rule of thumb that tends to work well in practice, with no guarantee on how good the answer is or how long it takes in the worst case.",
+      "group": null
+    },
+    {
+      "name": "DivideAndConquer",
+      "label": "Divide and Conquer",
+      "description": "Splits the problem into smaller independent pieces, solves each one recursively, and combines their answers.",
+      "group": null
+    },
+    {
+      "name": "Quantum",
+      "label": "Quantum",
+      "description": "Solves the problem with a quantum algorithm, run on a quantum computer simulator.",
+      "group": null
+    },
+    {
+      "name": "StateTransition",
+      "label": "State Transition",
+      "description": "Reads the input step by step and moves between states according to fixed rules, like an automaton, until it reaches a final state.",
+      "group": null
+    },
+    {
+      "name": "BreadthFirstSearch",
+      "label": "Breadth-First Search",
+      "description": "Explores candidates level by level, visiting everything one step away before anything two steps away.",
+      "group": null
+    },
+    {
+      "name": "DepthFirstSearch",
+      "label": "Depth-First Search",
+      "description": "Explores candidates by following one path as deep as it goes before backing up to try the next one.",
+      "group": null
+    },
+    {
+      "name": "Backtracking",
+      "label": "Backtracking",
+      "description": "Searches for an exact answer, but abandons a partial solution as soon as it cannot lead to a valid or better answer.",
+      "group": null
+    },
+    {
+      "name": "Constructive",
+      "label": "Constructive",
+      "description": "Builds a valid solution directly from a formula or fixed rule, without searching or trying alternatives.",
+      "group": null
+    },
+    {
+      "name": "Stochastic",
+      "label": "Stochastic",
+      "description": "Makes random choices, so different runs can give different answers or take different amounts of time.",
+      "group": null
+    },
+    {
+      "name": "Parameterized",
+      "label": "Parameterized",
+      "description": "Solves a hard problem exactly in time that is polynomial in the input size and exponential only in some small parameter of the input, such as the size of the answer.",
+      "group": null
+    }
+  ],
+  "complexityGroup": [
+    {
+      "name": "Constant",
+      "label": "Constant",
+      "description": "In the worst case, the running time stays the same whatever the input size: O(1).",
+      "group": null
+    },
+    {
+      "name": "Logarithmic",
+      "label": "Logarithmic",
+      "description": "In the worst case, the running time grows with the logarithm of the input size: O(log n).",
+      "group": null
+    },
+    {
+      "name": "Linear",
+      "label": "Linear",
+      "description": "In the worst case, the running time grows in proportion to the input size: O(n).",
+      "group": null
+    },
+    {
+      "name": "LogLinear",
+      "label": "Log-linear",
+      "description": "In the worst case, the running time grows like n times the logarithm of n for an input of size n: O(n log n).",
+      "group": null
+    },
+    {
+      "name": "Quadratic",
+      "label": "Quadratic",
+      "description": "In the worst case, the running time grows with the square of the input size: O(n^2).",
+      "group": null
+    },
+    {
+      "name": "Polynomial",
+      "label": "Polynomial",
+      "description": "In the worst case, the running time grows like a fixed power of the input size above the square, such as O(n^3).",
+      "group": null
+    },
+    {
+      "name": "Exponential",
+      "label": "Exponential",
+      "description": "In the worst case, the running time grows exponentially with the input size, such as O(2^n).",
+      "group": null
+    },
+    {
+      "name": "Factorial",
+      "label": "Factorial",
+      "description": "In the worst case, the running time grows factorially with the input size, O(n!), as when trying every ordering.",
+      "group": null
+    }
+  ],
+  "reductionType": [
+    {
+      "name": "Restriction",
+      "label": "Restriction",
+      "description": "Shows the problem is a special case of the target problem, so the instance is mostly relabeled, with little or no new structure built.",
+      "group": null
+    },
+    {
+      "name": "LocalReplacement",
+      "label": "Local Replacement",
+      "description": "Replaces each basic unit of the instance (a literal, a vertex, an edge) on its own with a fixed piece of the target problem.",
+      "group": null
+    },
+    {
+      "name": "ComponentDesign",
+      "label": "Component Design",
+      "description": "Builds gadgets that work together to enforce a global constraint, so correctness depends on how the pieces interact.",
+      "group": null
+    }
+  ],
+  "reductionCost": [
+    {
+      "name": "Linear",
+      "label": "Linear",
+      "description": "The new instance's size grows at most in proportion to the original's: O(n).",
+      "group": null
+    },
+    {
+      "name": "Quadratic",
+      "label": "Quadratic",
+      "description": "The new instance's size grows at most with the square of the original's: O(n^2).",
+      "group": null
+    },
+    {
+      "name": "Cubic",
+      "label": "Cubic",
+      "description": "The new instance's size grows at most with the cube of the original's: O(n^3).",
+      "group": null
+    },
+    {
+      "name": "HigherPolynomial",
+      "label": "Higher Polynomial",
+      "description": "The new instance's size grows as a polynomial of degree higher than 3 in the original's: O(n^k) for some k > 3.",
+      "group": null
+    }
+  ],
+  "visualizationType": [
+    {
+      "name": "GraphD3",
+      "label": "Graph (D3)",
+      "description": "Draws the instance as a graph of nodes and edges, laid out with D3.",
+      "group": null
+    },
+    {
+      "name": "GraphLaTeX",
+      "label": "Graph (LaTeX)",
+      "description": "Draws the instance as a graph typeset with LaTeX.",
+      "group": null
+    },
+    {
+      "name": "SetD3",
+      "label": "Set (D3)",
+      "description": "Draws a set or a family of sets with D3.",
+      "group": null
+    },
+    {
+      "name": "BooleanSatisfiability",
+      "label": "Boolean Satisfiability",
+      "description": "Shows a Boolean formula in conjunctive normal form (CNF), clause by clause.",
+      "group": null
+    },
+    {
+      "name": "QuantumCircuitD3",
+      "label": "Quantum Circuit (D3)",
+      "description": "Draws a quantum circuit with D3.",
+      "group": null
+    },
+    {
+      "name": "QuantumCircuitQjs",
+      "label": "Quantum Circuit (Q.js)",
+      "description": "Draws a quantum circuit from its QASM code with the Q.js library.",
+      "group": null
+    },
+    {
+      "name": "PumpSchedule",
+      "label": "Pump Schedule",
+      "description": "Shows a pump schedule as a timeline.",
+      "group": null
+    },
+    {
+      "name": "DynamicTable",
+      "label": "Dynamic Table",
+      "description": "Shows a table that fills in step by step, such as a dynamic-programming table.",
+      "group": null
+    },
+    {
+      "name": "Graph",
+      "label": "Graph",
+      "description": "The shared graph picture: the graph drawn once, with the state of each node and edge at every solver step.",
+      "group": null
+    }
+  ]
+}
