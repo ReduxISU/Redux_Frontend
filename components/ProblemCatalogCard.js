@@ -43,11 +43,9 @@
 //
 // Badge rows read `problem.tags.<facetKey>` directly (data/fixtures.js's
 // documented shape contract: already-derived option keys, not raw backend
-// values) and look up each key's label in data/taxonomy.js -- no label text
-// is written in this file (#16 done-when). Complexity Class renders whatever
-// deriveComplexityClasses() (data/taxonomy.js) already produced into that
-// array -- 2 or 3 badges on one row is expected, not special-cased (#6 item
-// 7, 2026-09-01 follow-up, supersedes the original quantum-slot rule).
+// values) and look up each key's label in the backend's tag vocabulary
+// (data/taxonomy.js's optionLabel, #354) -- no label text is written in this
+// file (#16 done-when).
 //
 // #70: BASE_BADGE_FACET_KEYS (complexityClass/problemType) always render,
 // same as before. Any OTHER taxonomy facet gets its own row added on top,
@@ -99,6 +97,7 @@ import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { optionLabel, TAXONOMY } from "../data/taxonomy";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import { isProblemComplete } from "./StatusIcon";
 import { hiddenScrollbarSx } from "./theme";
 
@@ -123,16 +122,14 @@ const LABELED_FACET_ROWS = [
 ];
 const LABELED_FACET_KEYS = LABELED_FACET_ROWS.map((row) => row.facetKey);
 
-// optionLabel() moved to data/taxonomy.js so useCatalogFilters.js's search
-// (tag-name matching, not just problem-name matching) can read the exact
-// same label a chip on this card actually shows, rather than keeping two
-// copies of the same lookup that could drift apart.
+// optionLabel() lives in data/taxonomy.js so useCatalogFilters.js's search
+// (tag-name matching, not just problem-name matching) reads the exact same
+// label a chip on this card shows.
 
 // data/taxonomy.js's own shape-contract note (see pages/index.js's header
-// comment): every facet except computationalModel stores its problem-level
-// tag as an array even when `multiValued: false`. Normalizing here rather
-// than special-casing computationalModel lets every facet, base or added,
-// go through one TagRow.
+// comment): every facet stores its problem-level tag as an array even when
+// `multiValued: false`. Normalizing here anyway means a bare string or a
+// missing value still goes through the same TagRow as every other facet.
 function tagValueAsArray(tagValue) {
   if (Array.isArray(tagValue)) {
     return tagValue;
@@ -158,6 +155,7 @@ function tagValueAsArray(tagValue) {
 // instead of clipping/scrolling them, the same reasoning Redux_GUI's sibling
 // treatment documents (components/widgets/ProblemCard.js, chipScrollRowSx).
 function TagRow({ facetKey, tagKeys, matchedKeys, idPrefix, onTagClick, scrollable = false }) {
+  const { vocabulary } = useTagVocabulary();
   if (!tagKeys || tagKeys.length === 0) {
     return null;
   }
@@ -189,7 +187,7 @@ function TagRow({ facetKey, tagKeys, matchedKeys, idPrefix, onTagClick, scrollab
             // Direct project-owner instruction (#269): a matched chip is marked by its
             // filled variant alone, with no check icon.
             variant={matched ? `${facetKey}Filled` : `${facetKey}Outlined`}
-            label={optionLabel(facetKey, optionKey)}
+            label={optionLabel(vocabulary, facetKey, optionKey)}
             clickable={clickable}
             onClick={
               clickable

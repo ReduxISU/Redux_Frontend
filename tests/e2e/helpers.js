@@ -46,14 +46,17 @@ export async function skipStartupSplash(page) {
  * T30 comment on that id). Doesn't assert anything about the *result* --
  * callers check for cards, an empty state, or the error banner themselves.
  *
- * T43 (#65): also skips the startup animation, see skipStartupSplash.
+ * T43 (#65): also skips the startup animation, see skipStartupSplash. `path` opens Home with
+ * a query (a shared link's filters).
  */
-export async function gotoHomeAndWaitForLoad(page, { expect }) {
+export async function gotoHomeAndWaitForLoad(page, { expect, path = "/" }) {
   await skipStartupSplash(page);
-  await page.goto("/");
+  await page.goto(path);
   await expect(page.locator("#home-result-count")).not.toContainText("Loading", {
     timeout: 20_000,
   });
+  // #354: the filters' values come from the backend's tag vocabulary, a request of its own.
+  await expect(page.locator('[id^="facet-"][id$="-loading"]')).toHaveCount(0);
 }
 
 /**

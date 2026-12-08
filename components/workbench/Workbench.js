@@ -126,6 +126,7 @@ import {
 import { useDefaultPicture } from "../../hooks/useDefaultPicture";
 import { useFrameEdits } from "../../hooks/useFrameEdits";
 import useGadgetColorMode from "../../hooks/useGadgetColorMode";
+import { useTagVocabulary } from "../../hooks/useTagVocabulary";
 import { gadgetColorMap, highlightIdsOn, normalizeGadgets } from "../../lib/gadgets";
 import { menuStartIndex } from "../../lib/menuStart";
 import { fitPermalink, permalinkQuery, problemPath } from "../../lib/permalink";
@@ -367,6 +368,8 @@ function formatSeconds(milliseconds) {
  */
 export default function Workbench({ problem, shareRef = null }) {
   const router = useRouter();
+  // #354: the backend's tag vocabulary, for every dropdown tag and info card label.
+  const { vocabulary } = useTagVocabulary();
   const solvers = problem.solvers ?? [];
   // Only visualizations this frontend can draw belong in the Visualization Type dropdown.
   const visualizations = useMemo(
@@ -3335,9 +3338,9 @@ export default function Workbench({ problem, shareRef = null }) {
                   options: solvers.map((solver, index) => ({
                     value: String(index),
                     label: solver.name,
-                    tags: solverTags(solver),
-                    listTags: solverListTags(solver),
-                    card: solverCard(solver),
+                    tags: solverTags(solver, vocabulary),
+                    listTags: solverListTags(solver, vocabulary),
+                    card: solverCard(solver, vocabulary),
                   })),
                   onChange: (value) => setSolverIndex(Number(value)),
                 }
@@ -3355,8 +3358,8 @@ export default function Workbench({ problem, shareRef = null }) {
                       return {
                         value: name,
                         label: name,
-                        tags: targetTags(targetProblem),
-                        card: targetCard(name, targetProblem),
+                        tags: targetTags(targetProblem, vocabulary),
+                        card: targetCard(name, targetProblem, vocabulary),
                       };
                     }),
                     // Then the problems reached through a chain, each naming its route; on a
@@ -3366,8 +3369,8 @@ export default function Workbench({ problem, shareRef = null }) {
                       .map((chain) => ({
                         value: chain.target,
                         label: chainRouteLabel(chain),
-                        tags: targetTags(chain.targetProblem),
-                        card: targetCard(chain.target, chain.targetProblem),
+                        tags: targetTags(chain.targetProblem, vocabulary),
+                        card: targetCard(chain.target, chain.targetProblem, vocabulary),
                         ...(chainsServed()
                           ? {}
                           : { disabled: true, reason: "Chains need a newer Redux backend." }),
@@ -3396,8 +3399,8 @@ export default function Workbench({ problem, shareRef = null }) {
                     options: reductionsForTarget.map((reduction) => ({
                       value: reduction.className,
                       label: reduction.name,
-                      tags: reductionTags(reduction),
-                      card: reductionCard(reduction, problem.name),
+                      tags: reductionTags(reduction, vocabulary),
+                      card: reductionCard(reduction, problem.name, vocabulary),
                     })),
                     onChange: setReductionClassName,
                   }
@@ -3419,9 +3422,9 @@ export default function Workbench({ problem, shareRef = null }) {
                           options: targetSolvers.map((solver) => ({
                             value: solver.className,
                             label: solver.name,
-                            tags: solverTags(solver),
-                            listTags: solverListTags(solver),
-                            card: solverCard(solver),
+                            tags: solverTags(solver, vocabulary),
+                            listTags: solverListTags(solver, vocabulary),
+                            card: solverCard(solver, vocabulary),
                           })),
                           onChange: (className) =>
                             setTargetSolverPicks((picks) => ({

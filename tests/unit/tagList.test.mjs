@@ -1,13 +1,15 @@
 // tests/unit/tagList.test.mjs
 //
 // #299: data/tagList.js's tagList(), and the problem-level tags built from it
-// (data/mergeSupplementalTags.js's mergeProblemInfoTags), against both backend shapes: one
-// with ReduxISU/Redux#946's tag lists, and one from before it with only the single fields.
+// (data/problemTags.js's problemInfoTags), against both backend shapes: one with
+// ReduxISU/Redux#946's tag lists, and one from before it with only the single fields.
+// #354: everything comes from the backend; there is no frontend overlay to fall back on.
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { mergeProblemInfoTags } from "../../data/mergeSupplementalTags.js";
+import { problemInfoTags } from "../../data/problemTags.js";
 import { tagList } from "../../data/tagList.js";
+import { backendOptionKeys, optionKey } from "../../data/taxonomy.js";
 
 describe("tagList", () => {
   test("reads the list field, in the backend's order", () => {
@@ -51,9 +53,9 @@ describe("tagList", () => {
   });
 });
 
-describe("mergeProblemInfoTags", () => {
+describe("problemInfoTags", () => {
   test("reads every problem type and variant the backend lists", () => {
-    const tags = mergeProblemInfoTags("Max Cut", {
+    const tags = problemInfoTags({
       complexityClass: "NPHard",
       problemType: "NetworkDesign",
       problemTypes: ["NetworkDesign", "GraphTheory"],
@@ -65,28 +67,51 @@ describe("mergeProblemInfoTags", () => {
   });
 
   test("reads the single problemType on a backend from before #946", () => {
-    const tags = mergeProblemInfoTags("Max Cut", { problemType: "GraphTheory" });
+    const tags = problemInfoTags({ problemType: "GraphTheory" });
     assert.deepEqual(tags.problemType, ["graphTheory"]);
     assert.deepEqual(tags.problemVariant, []);
   });
 
-  test("falls back to the front-end overlay when the backend has no real type", () => {
-    // data/supplementalTags.js tags Max Cut "networkDesign".
-    assert.deepEqual(mergeProblemInfoTags("Max Cut", {}).problemType, ["networkDesign"]);
-    assert.deepEqual(
-      mergeProblemInfoTags("Max Cut", { problemTypes: ["Unclassified"] }).problemType,
-      ["networkDesign"],
-    );
+  test("a problem with no real type is Unclassified, with no frontend guess", () => {
+    assert.deepEqual(problemInfoTags({}).problemType, ["Unclassified"]);
+    assert.deepEqual(problemInfoTags({ problemTypes: ["Unclassified"] }).problemType, [
+      "Unclassified",
+    ]);
   });
 
-  test("an unknown problem with nothing declared is Unclassified, not a crash", () => {
-    const tags = mergeProblemInfoTags("No Such Problem", undefined);
+  test("quantum complexity classes come from the backend's own complexityClass", () => {
+    assert.deepEqual(problemInfoTags({ complexityClass: "EQP" }).complexityClass, ["eqp"]);
+    assert.deepEqual(problemInfoTags({ complexityClass: "BQP" }).complexityClass, ["bqp"]);
+  });
+
+  test("nothing declared is Unclassified, not a crash", () => {
+    const tags = problemInfoTags(undefined);
     assert.deepEqual(tags.problemType, ["Unclassified"]);
+    assert.deepEqual(tags.complexityClass, ["Unclassified"]);
     assert.deepEqual(tags.problemVariant, []);
   });
 
   test("drops Unclassified from the variants", () => {
-    const tags = mergeProblemInfoTags("Max Cut", { problemVariants: ["Unclassified"] });
+    const tags = problemInfoTags({ problemVariants: ["Unclassified"] });
     assert.deepEqual(tags.problemVariant, []);
+  });
+});
+
+describe("option keys", () => {
+  test("a backend name keys the same way wherever it comes from", () => {
+    assert.equal(optionKey("BruteForce"), "bruteForce");
+    assert.equal(optionKey("NPComplete"), "npComplete");
+    assert.equal(optionKey("MIPStar"), "mipStar");
+    assert.equal(optionKey("BQP"), "bqp");
+    assert.equal(optionKey("P"), "p");
+    assert.equal(optionKey("LogLinear"), "logLinear");
+  });
+
+  test("backendOptionKeys drops Unclassified, blanks and repeats", () => {
+    assert.deepEqual(backendOptionKeys(["Greedy", "Unclassified", "", null, "Greedy", "Quantum"]), [
+      "greedy",
+      "quantum",
+    ]);
+    assert.deepEqual(backendOptionKeys(undefined), []);
   });
 });
