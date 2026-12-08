@@ -10,8 +10,12 @@
 // for the reasons workbench.spec.js gives (these tests are about the page's state, and the
 // proxy allows only 10 compute requests a minute), and because upstream Redux does not send
 // gadgets with their kinds yet.
+//
+// #1104: each group's heading and explanation come from the backend's GET
+// /Navigation/GadgetKinds. The tests read the expected wording from that same endpoint (through
+// the proxy) rather than from a copy, and one test checks what the section shows when it fails.
 
-import { GADGET_KINDS, GADGETS_INTRO } from "../../data/gadgetKinds";
+import { ALL_GADGETS_GROUP, GADGET_ROW_LIMIT, GADGETS_INTRO } from "../../data/gadgetKinds";
 import { expect, test } from "./fixtures";
 import { GADGET_PAYLOADS } from "./gadget-payloads";
 import { openPanel, reduceAgain } from "./helpers";
@@ -23,7 +27,14 @@ const REDUCE_REQUEST = /\/api\/redux\/ProblemProvider\/reduce\?/;
 
 const SAT3 = GADGET_PAYLOADS.sat3ToClique;
 const CLIQUE = GADGET_PAYLOADS.cliqueToVertexCover;
-const labelOf = (kind) => GADGET_KINDS.find((entry) => entry.kind === kind).label;
+const GADGET_KINDS_REQUEST = /\/api\/redux\/Navigation\/GadgetKinds(?=\?|$)/;
+
+/** The backend's gadget kinds, `[{ name, label, description, group }]`, as the page gets them. */
+async function backendGadgetKinds(request) {
+  const response = await request.get("/api/redux/Navigation/GadgetKinds");
+  expect(response.ok()).toBe(true);
+  return response.json();
+}
 
 /**
  * Answers every compute request with one captured case. `reduceBody` replaces the reduce
@@ -121,7 +132,10 @@ test("the Gadgets section is hidden when the reduction sends no gadgets", async 
 
 test("Gadgets is closed by default and groups the gadgets by kind with counts", async ({
   page,
+  request,
 }) => {
+  const kinds = await backendGadgetKinds(request);
+  const kindOf = (name) => kinds.find((entry) => entry.name === name);
   await answerCompute(page, CLIQUE);
   await openReduce(page, "Clique", CLIQUE.instance, /vertex cover/i);
   await runReduction(page);
@@ -145,13 +159,13 @@ test("Gadgets is closed by default and groups the gadgets by kind with counts", 
     const group = groups.nth(position);
     await expect(group).toHaveAttribute("data-gadget-kind", kind);
     await expect(group.locator(`#workbench-result-gadgets-group-${kind}-label`)).toHaveText(
-      labelOf(kind),
+      kindOf(kind).label,
     );
     await expect(group.locator(`#workbench-result-gadgets-group-${kind}-count`)).toHaveText(
       `${count} ${count === 1 ? "gadget" : "gadgets"}`,
     );
     await expect(group.locator(`#workbench-result-gadgets-group-${kind}-about`)).toHaveText(
-      GADGET_KINDS.find((entry) => entry.kind === kind).about,
+      kindOf(kind).description,
     );
     await expect(group.locator("li")).toHaveCount(count);
   }
@@ -173,6 +187,31 @@ test("Gadgets is closed by default and groups the gadgets by kind with counts", 
   await expect(row(page, elementIndex)).toHaveAttribute(
     "aria-label",
     `${element.sourceIds.join(", ")} becomes ${element.targetIds.join(", ")}.`,
+  );
+});
+
+test("without the backend's gadget kinds, the rows still show under one neutral heading", async ({
+  page,
+}) => {
+  // A backend from before #1104 answers 404; the page must not guess the kinds' names.
+  page.allowNetworkFailures();
+  await page.route(GADGET_KINDS_REQUEST, (route) =>
+    route.fulfill({ status: 404, json: { error: "Not found" } }),
+  );
+  await answerCompute(page, CLIQUE);
+  await openReduce(page, "Clique", CLIQUE.instance, /vertex cover/i);
+  await runReduction(page);
+  await openPanel(page, "result", { expect });
+  await toggle(page).click();
+
+  const groups = page.locator("#workbench-result-gadgets-body [data-gadget-kind]");
+  await expect(groups).toHaveCount(1);
+  await expect(groups.first()).toHaveAttribute("data-gadget-kind", ALL_GADGETS_GROUP.kind);
+  const groupId = `#workbench-result-gadgets-group-${ALL_GADGETS_GROUP.kind}`;
+  await expect(page.locator(`${groupId}-label`)).toHaveText(ALL_GADGETS_GROUP.label);
+  await expect(page.locator(`${groupId}-about`)).toHaveCount(0);
+  await expect(groups.first().locator("li")).toHaveCount(
+    Math.min(CLIQUE.reduce.gadgets.length, GADGET_ROW_LIMIT),
   );
 });
 

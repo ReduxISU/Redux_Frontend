@@ -1,0 +1,38 @@
+[
+  {
+    "name": "bound",
+    "label": "Bounds",
+    "description": "How the target's number is set.",
+    "group": null
+  },
+  {
+    "name": "group",
+    "label": "Groups",
+    "description": "A source piece and every target piece built for it.",
+    "group": null
+  },
+  {
+    "name": "edgeRule",
+    "label": "Edge rules",
+    "description": "Which target edges a source piece gets.",
+    "group": null
+  },
+  {
+    "name": "element",
+    "label": "Elements",
+    "description": "One source piece and the one target piece it becomes.",
+    "group": null
+  },
+  {
+    "name": "palette",
+    "label": "Palette",
+    "description": "Fixed helper pieces every target gets.",
+    "group": null
+  },
+  {
+    "name": "orGadget",
+    "label": "Or-gadgets",
+    "description": "A small structure that only works when its clause has a true literal.",
+    "group": null
+  }
+]
