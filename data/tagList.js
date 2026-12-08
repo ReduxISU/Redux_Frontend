@@ -4,7 +4,8 @@
 // item carry several tags from one category, so every API object grew a list
 // beside its old single field: `problemTypes` beside `problemType`,
 // `solverTypes` beside `solverType`, `reductionTypes` beside `reductionType`,
-// `visualizationTypes` beside `visualizationType`, plus `problemVariants`
+// `visualizationTypes` beside `visualizationType`, `complexityClasses` beside
+// `complexityClass` (ReduxISU/Redux#1109), plus `problemVariants`
 // (Decision / Optimization), which has no single field at all. The lists keep
 // a fixed order and the single fields are deprecated stand-ins, each holding
 // only the list's first entry, so reading a single field shows and filters a
