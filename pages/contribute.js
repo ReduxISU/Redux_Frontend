@@ -6,11 +6,12 @@
 // layout/theme.
 //
 // Added by direct project-owner instruction. See pages/help.js's header for the
-// "Not in v1" note this supersedes.
+// "Not in v1" note this supersedes. #354: links to the tag reference (pages/tags.js).
 
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
+import NextLink from "next/link";
 import ContentSection from "../components/ContentSection";
 import ExternalLinkList from "../components/ExternalLinkList";
 import NavBar from "../components/NavBar";
@@ -110,6 +111,24 @@ export default function ContributePage() {
             existing project structure, include clear descriptions of the work completed, and are
             tested carefully. Additional checklist details will be added as the contribution
             documentation is expanded.
+          </Typography>
+        </ContentSection>
+
+        {/* #354: the tag reference, so a contributor picks existing tag values. */}
+        <ContentSection title="Tags">
+          <Typography variant="body1" sx={{ color: "text.secondary" }}>
+            Every problem, solver and reduction is tagged with values the backend defines, such as
+            its complexity class or solver type. The{" "}
+            <Link
+              id="contribute-tags-link"
+              component={NextLink}
+              href="/tags"
+              underline="hover"
+              sx={{ color: "brand.text", fontWeight: 600 }}
+            >
+              tag reference
+            </Link>{" "}
+            lists every value with what it means. Pick an existing one when you add something.
           </Typography>
         </ContentSection>
 

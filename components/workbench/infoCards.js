@@ -6,7 +6,7 @@
 // hooks/useProblemDetail.js builds; components/workbench/TaggedSelect.js draws the result.
 //
 // Every value comes from the backend's own metadata. A fact the backend does not declare
-// reads NOT_DECLARED instead of a guess. Tag labels come from data/taxonomy.js, never from
+// reads NOT_DECLARED instead of a guess. Tag labels come from the backend vocabulary, never from
 // here (ground rule 3).
 
 import { PICTURE_TYPE_INFO } from "../../data/pictureTypes";
@@ -109,8 +109,10 @@ function complexityFact(label, complexity, missingNote) {
  * #299: the labels of every raw backend member in one tag list (a solver's `solverTypeNames`,
  * a reduction's `reductionTypeNames`), in the backend's order, "Unclassified" dropped.
  */
-function enumLabelsOf(facetKey, memberNames) {
-  return (memberNames ?? []).map((name) => backendEnumLabel(facetKey, name)).filter(Boolean);
+function enumLabelsOf(vocabulary, facetKey, memberNames) {
+  return (memberNames ?? [])
+    .map((name) => backendEnumLabel(vocabulary, facetKey, name))
+    .filter(Boolean);
 }
 
 /** A fact's value: every label, comma-separated, or NOT_DECLARED when there are none. */
@@ -118,10 +120,10 @@ function listValue(labels) {
   return labels.length > 0 ? labels.join(", ") : NOT_DECLARED;
 }
 
-function labelsOf(facetKey, keys) {
+function labelsOf(vocabulary, facetKey, keys) {
   return (keys ?? [])
     .filter((key) => key && key !== UNCLASSIFIED)
-    .map((key) => optionLabel(facetKey, key));
+    .map((key) => optionLabel(vocabulary, facetKey, key));
 }
 
 // --- Problem (the title's (i), #303) -------------------------------------------------------
@@ -131,7 +133,7 @@ function labelsOf(facetKey, keys) {
  * what its instances and answers are. Replaces #229's Details panel.
  * @returns {Card}
  */
-export function problemCard(problem) {
+export function problemCard(problem, vocabulary) {
   const overview = problem.overview ?? {};
   const tags = problem.tags ?? {};
   return {
@@ -139,9 +141,15 @@ export function problemCard(problem) {
     kind: "Problem",
     description: problem.oneLiner ?? "",
     facts: [
-      { label: "Class", value: listValue(labelsOf("complexityClass", tags.complexityClass)) },
-      { label: "Type", value: listValue(labelsOf("problemType", tags.problemType)) },
-      { label: "Variant", value: listValue(labelsOf("problemVariant", tags.problemVariant)) },
+      {
+        label: "Class",
+        value: listValue(labelsOf(vocabulary, "complexityClass", tags.complexityClass)),
+      },
+      { label: "Type", value: listValue(labelsOf(vocabulary, "problemType", tags.problemType)) },
+      {
+        label: "Variant",
+        value: listValue(labelsOf(vocabulary, "problemVariant", tags.problemVariant)),
+      },
       {
         label: "Input",
         value: overview.inputDescription ?? overview.input ?? NOT_DECLARED,
@@ -158,23 +166,24 @@ export function problemCard(problem) {
 // --- Solver -------------------------------------------------------------------------------
 
 /**
- * The solver's types (#299: every one it lists). The complexity bucket stays on the solver's
- * info card, so the dropdown's tags say what kind of algorithm each solver is.
+ * The solver's types (#299: every one it lists). The complexity group stays on the solver's
+ * info card, so the dropdown's tags say what kind of algorithm each solver is. `vocabulary` is
+ * the backend's tag vocabulary (hooks/useTagVocabulary.js, #354), here and below.
  */
-export function solverTags(solver) {
-  return tagsFrom(enumLabelsOf("solverType", solver.solverTypeNames));
+export function solverTags(solver, vocabulary) {
+  return tagsFrom(enumLabelsOf(vocabulary, "solverType", solver.solverTypeNames));
 }
 
-/** The open list has room for more: the solver's types, then its complexity bucket. */
-export function solverListTags(solver) {
+/** The open list has room for more: the solver's types, then its complexity group. */
+export function solverListTags(solver, vocabulary) {
   return tagsFrom([
-    ...enumLabelsOf("solverType", solver.solverTypeNames),
-    backendEnumLabel("solverComplexity", solver.complexityBucketName),
+    ...enumLabelsOf(vocabulary, "solverType", solver.solverTypeNames),
+    backendEnumLabel(vocabulary, "solverComplexity", solver.complexityGroupName),
   ]);
 }
 
 /** @returns {Card} */
-export function solverCard(solver) {
+export function solverCard(solver, vocabulary) {
   return {
     title: solver.name,
     kind: "Solver",
@@ -187,10 +196,16 @@ export function solverCard(solver) {
         "The solver doesn't declare spaceComplexity.",
       ),
       {
-        label: "Bucket",
-        value: backendEnumLabel("solverComplexity", solver.complexityBucketName) ?? NOT_DECLARED,
+        // #354: the backend's running-time group (ReduxISU/Redux#1103).
+        label: "Group",
+        value:
+          backendEnumLabel(vocabulary, "solverComplexity", solver.complexityGroupName) ??
+          NOT_DECLARED,
       },
-      { label: "Type", value: listValue(enumLabelsOf("solverType", solver.solverTypeNames)) },
+      {
+        label: "Type",
+        value: listValue(enumLabelsOf(vocabulary, "solverType", solver.solverTypeNames)),
+      },
       ...creditFacts(solver.credits),
     ],
   };
@@ -199,16 +214,16 @@ export function solverCard(solver) {
 // --- Target problem (the To dropdown) -----------------------------------------------------
 
 /** The target problem's complexity class, the same tag its own page's title row shows. */
-export function targetTags(targetProblem) {
-  return tagsFrom(labelsOf("complexityClass", targetProblem?.complexityClass));
+export function targetTags(targetProblem, vocabulary) {
+  return tagsFrom(labelsOf(vocabulary, "complexityClass", targetProblem?.complexityClass));
 }
 
 /** @returns {Card} */
-export function targetCard(name, targetProblem) {
-  const classes = labelsOf("complexityClass", targetProblem?.complexityClass);
-  const types = labelsOf("problemType", targetProblem?.problemType);
+export function targetCard(name, targetProblem, vocabulary) {
+  const classes = labelsOf(vocabulary, "complexityClass", targetProblem?.complexityClass);
+  const types = labelsOf(vocabulary, "problemType", targetProblem?.problemType);
   // #299: Decision / Optimization, from the target's `problemVariants`.
-  const variants = labelsOf("problemVariant", targetProblem?.problemVariant);
+  const variants = labelsOf(vocabulary, "problemVariant", targetProblem?.problemVariant);
   return {
     title: name,
     kind: "Target problem",
@@ -225,16 +240,16 @@ export function targetCard(name, targetProblem) {
 // --- Reduction (the Using dropdown) -------------------------------------------------------
 
 /** The reduction's types (#299: every one it lists) and cost. */
-export function reductionTags(reduction) {
+export function reductionTags(reduction, vocabulary) {
   return tagsFrom([
-    ...enumLabelsOf("reductionType", reduction.reductionTypeNames),
-    backendEnumLabel("reductionCost", reduction.costName),
+    ...enumLabelsOf(vocabulary, "reductionType", reduction.reductionTypeNames),
+    backendEnumLabel(vocabulary, "reductionCost", reduction.costName),
   ]);
 }
 
 /** @returns {Card} */
-export function reductionCard(reduction, sourceName) {
-  const costLabel = backendEnumLabel("reductionCost", reduction.costName);
+export function reductionCard(reduction, sourceName, vocabulary) {
+  const costLabel = backendEnumLabel(vocabulary, "reductionCost", reduction.costName);
   const declared = splitBigO(reduction.bigO);
   const costNote = [costLabel && `${costLabel} in the input size.`, declared.note]
     .filter(Boolean)
@@ -250,11 +265,14 @@ export function reductionCard(reduction, sourceName) {
       cost,
       {
         label: "Type",
-        value: listValue(enumLabelsOf("reductionType", reduction.reductionTypeNames)),
+        value: listValue(enumLabelsOf(vocabulary, "reductionType", reduction.reductionTypeNames)),
       },
       {
-        label: "Bucket",
-        value: backendEnumLabel("solverComplexity", reduction.complexityBucketName) ?? NOT_DECLARED,
+        // #354: the reduction's running-time group, on the same scale as solvers' (#1103).
+        label: "Group",
+        value:
+          backendEnumLabel(vocabulary, "solverComplexity", reduction.complexityGroupName) ??
+          NOT_DECLARED,
       },
       ...creditFacts(reduction.credits),
     ],

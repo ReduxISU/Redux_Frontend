@@ -63,27 +63,7 @@
 // done-when doesn't change that.
 
 import { useMemo } from "react";
-import { buildOptionsFromBackendNames, optionLabel, TAXONOMY } from "../data/taxonomy";
-
-// Facet keys backed by a real backend enum (one of the six
-// Navigation/*Types-and-friends endpoints, via hooks/useEnumCatalog.js).
-// visualizationType reads each visualization's backend `pictureType` but has
-// no enum endpoint listing every picture type (data/taxonomy.js's own facet
-// comment), so it is deliberately left out -- it always uses its hardcoded
-// `options` array, unconditionally, per this task's own instructions.
-//
-// The value each key maps to is the matching property name on
-// useEnumCatalog()'s return value, so buildFacetOptions can look the live
-// array up generically instead of a six-way if/else.
-const BACKEND_BACKED_FACET_ENUM_KEYS = {
-  problemType: "problemType",
-  problemVariant: "problemVariant",
-  complexityClass: "complexityClass",
-  reductionType: "reductionType",
-  reductionCost: "reductionCost",
-  solverType: "solverType",
-  solverComplexity: "solverComplexityBucket",
-};
+import { facetValues, optionLabel, TAXONOMY } from "../data/taxonomy";
 
 /**
  * Problems directly reachable from `source` via a single reduction edge.
@@ -136,16 +116,14 @@ function tagValueAsArray(tagValue) {
 
 // A problem matches the free-text search term if it's a substring of the
 // problem's own name, OR a substring of any tag it carries -- resolved to
-// that tag's real display label (optionLabel, data/taxonomy.js), not its
-// raw option key, so typing "NP" matches a problem tagged "NP-Complete" the
-// same way a person reading the chip would expect, not just problems whose
-// internal key happens to start with those two letters. Checked across
-// every facet a problem has a tag for, not just the sidebar-visible ones,
-// since the ask is "any tag", not "any filterable tag".
+// that tag's display label from the backend's vocabulary (optionLabel,
+// data/taxonomy.js), not its raw option key, so typing "NP" matches a
+// problem tagged "NP-Complete" the same way a person reading the chip would
+// expect. Checked across every facet a problem has a tag for.
 //
 // #279: the problem's Redux key ("VERTEXCOVER", "SAT3") matches too, so someone who knows a
 // problem by its key still finds it, though the card only ever shows the display name.
-function matchesSearchTerm(name, tags, query, key) {
+function matchesSearchTerm(name, tags, query, key, vocabulary) {
   if (!query) {
     return true;
   }
@@ -154,7 +132,7 @@ function matchesSearchTerm(name, tags, query, key) {
   }
   for (const facetKey of Object.keys(tags)) {
     for (const optionKey of tagValueAsArray(tags[facetKey])) {
-      if (optionLabel(facetKey, optionKey).toLowerCase().includes(query)) {
+      if (optionLabel(vocabulary, facetKey, optionKey).toLowerCase().includes(query)) {
         return true;
       }
     }
@@ -164,8 +142,7 @@ function matchesSearchTerm(name, tags, query, key) {
 
 // Checking "NP" in the Complexity Class facet is a browsing question ("show
 // me everything in NP"), a different question from what one card's own chip
-// displays (its single most specific class — see COMPLEXITY_CLASS_MAP,
-// data/taxonomy.js). NP-Complete and NP-Hard problems no longer carry a
+// displays (its single most specific class, the backend's `complexityClass`). NP-Complete and NP-Hard problems no longer carry a
 // separate "np" tag value after that display change, so without this, the
 // "NP" checkbox would silently stop finding them even though they are (or,
 // for NP-Hard, are treated here as) part of what a person checking "NP"
@@ -212,56 +189,63 @@ export function matchesSelectedFacets(tags, selected) {
   return true;
 }
 
-// The option LIST a facet offers: the live backend enum's member names
-// (data/taxonomy.js's buildOptionsFromBackendNames) for one of the six
-// backend-backed facets whenever useEnumCatalog() has actually resolved a
-// non-empty array for it, falling back to the facet's own hardcoded
-// `options` otherwise -- whether that's because the facet has no backend
-// enum endpoint (visualizationType), the live fetch
-// hasn't resolved yet, it errored, or the endpoint returned nothing. This is
-// the "never regress to blank just because a fetch is in flight" rule this
-// task's instructions call for; it costs nothing on facets that were never
-// going to change (the fallback IS today's exact behavior).
+// #354: the options a facet offers, with their counts. Values come only from
+// the backend's tag vocabulary (data/taxonomy.js's facetValues; Visualization
+// Type's picture types until ReduxISU/Redux#841), never a frontend list.
 //
-// #299: a facet marked `backendOptionsOnly` (Problem Variant) has no such
-// fallback: with no live list (a backend from before ReduxISU/Redux#946, or
-// the fetch still in flight) it lists nothing, and FacetSidebar shows its
-// "No values available" line. See data/taxonomy.js's facet comment for why.
-function facetOptionList(facet, enumCatalog) {
-  const enumCatalogKey = BACKEND_BACKED_FACET_ENUM_KEYS[facet.key];
-  if (enumCatalogKey) {
-    const backendMemberNames = enumCatalog?.[enumCatalogKey];
-    if (Array.isArray(backendMemberNames) && backendMemberNames.length > 0) {
-      return buildOptionsFromBackendNames(facet.key, backendMemberNames);
-    }
-  }
-  return facet.backendOptionsOnly ? [] : facet.options;
-}
-
-// Per-option counts across the whole index (not just the filtered results —
-// see file header). Every option gets an entry, including ones with count 0
-// (issue done-when: "Counts render for every option including (0)"). Uses
-// the same optionSatisfiesSelection expansion matchesSelectedFacets does —
-// a single-option Set here — so "NP (n)" always names exactly how many
-// results checking that box actually returns, never fewer.
+// - While the vocabulary has not arrived (or failed to load) a vocabulary
+//   facet's entry is `null`, which FacetSidebar shows as a loading or
+//   "couldn't load" line rather than a guessed list.
+// - Only values at least one problem has are offered. A value the backend
+//   lists but nothing is tagged with yet would read "(0)", which looks like
+//   "none exist" rather than "not tagged yet"; the Tags page lists those.
+// - A selected value is always offered, even at 0 (a shared link's filter
+//   that no longer matches anything, or one the vocabulary does not know),
+//   so it can still be unticked.
+//
+// Counts are taken across the whole index (see file header), with the same
+// optionSatisfiesSelection expansion matchesSelectedFacets uses -- a
+// single-option Set here -- so "NP (n)" always names exactly how many results
+// checking that box returns, never fewer. Each option carries the backend's
+// `description` and `group` for the sidebar's info text.
 //
 // Exported for tests/unit/ only.
-export function buildFacetOptions(index, enumCatalog) {
+export function buildFacetOptions(index, vocabulary, selected = {}) {
   const facetOptions = {};
   for (const facet of TAXONOMY) {
-    facetOptions[facet.key] = facetOptionList(facet, enumCatalog).map((option) => {
-      const asSelection = new Set([option.key]);
-      let count = 0;
-      for (const tags of index.values()) {
-        const tagValues = tagValueAsArray(tags[facet.key]);
-        if (
-          tagValues.some((optionKey) => optionSatisfiesSelection(facet.key, optionKey, asSelection))
-        ) {
-          count += 1;
+    const values = facetValues(vocabulary, facet.key);
+    if (!values) {
+      facetOptions[facet.key] = null;
+      continue;
+    }
+    const chosen = selected[facet.key] ?? new Set();
+    const known = new Set(values.map((value) => value.key));
+    const unknownChosen = [...chosen]
+      .filter((key) => !known.has(key))
+      .map((key) => ({ key, label: optionLabel(vocabulary, facet.key, key) }));
+    facetOptions[facet.key] = [...values, ...unknownChosen]
+      .map((value) => {
+        const asSelection = new Set([value.key]);
+        let count = 0;
+        for (const tags of index.values()) {
+          const tagValues = tagValueAsArray(tags[facet.key]);
+          if (
+            tagValues.some((optionKey) =>
+              optionSatisfiesSelection(facet.key, optionKey, asSelection),
+            )
+          ) {
+            count += 1;
+          }
         }
-      }
-      return { key: option.key, label: option.label, count };
-    });
+        return {
+          key: value.key,
+          label: value.label,
+          description: value.description ?? "",
+          group: value.group ?? null,
+          count,
+        };
+      })
+      .filter((option) => option.count > 0 || chosen.has(option.key));
   }
   return facetOptions;
 }
@@ -287,14 +271,9 @@ export function buildFacetOptions(index, enumCatalog) {
  *   name to filter reachability from, or null for no reachability filter.
  * @param {"oneHop"|"anyHops"} [options.reachabilityMode] T59 (#134). Whether
  *   reachability is a single reduction hop or the full transitive closure.
- * @param {Object} [options.enumCatalog] The live-backend-enum sidebar
- *   options work: `useEnumCatalog()`'s return value (or an equivalent empty
- *   object/loading state), supplying each backend-backed facet's live
- *   member-name array. Any facet whose array is missing, empty, or hasn't
- *   loaded yet falls back to that facet's hardcoded `options` from
- *   data/taxonomy.js — see `facetOptionList` above. visualizationType always
- *   uses its hardcoded `options` regardless, since it has no backend enum
- *   endpoint to list its options.
+ * @param {Object|null} [options.vocabulary] #354: the backend's tag
+ *   vocabulary (hooks/useTagVocabulary.js), the only source of each facet's
+ *   values and labels. Null while it loads; see buildFacetOptions.
  * @returns {{
  *   results: Array<{name: string, tags: Object}>,
  *   facetOptions: Object,
@@ -303,8 +282,9 @@ export function buildFacetOptions(index, enumCatalog) {
  *   `results` — problems passing the search term, every active facet
  *   selection, and the reachability filter (if any), in the index's own
  *   iteration order.
- *   `facetOptions` — `{ [facetKey]: [{key, label, count}] }`, counted against
- *   the full index per option, ready for FacetSidebar's `facetOptions` prop.
+ *   `facetOptions` — `{ [facetKey]: [{key, label, description, group, count}]
+ *   | null }`, counted against the full index per option, ready for
+ *   FacetSidebar's `facetOptions` prop (null: the values have not loaded).
  *   `matchedTags` — `selected` passed through unchanged, ready for
  *   ProblemCatalogCard's `matchedTags` prop (see file header).
  */
@@ -317,30 +297,12 @@ export function useCatalogFilters(
     reductionGraph = {},
     reachabilitySource = null,
     reachabilityMode = "oneHop",
-    enumCatalog = {},
+    vocabulary = null,
   } = {},
 ) {
-  // Depends on each live array individually, not the `enumCatalog` object
-  // itself: useEnumCatalog() (like every hook here) returns a fresh object
-  // literal on every render even when none of its state has actually
-  // changed, so depending on the object reference would recompute
-  // facetOptions on every render of the Home page instead of only when a
-  // fetch actually resolves. The arrays themselves are stable useState
-  // values that only get new references when their fetch actually updates
-  // them.
   const facetOptions = useMemo(
-    () => buildFacetOptions(index, enumCatalog),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above
-    [
-      index,
-      enumCatalog.problemType,
-      enumCatalog.problemVariant,
-      enumCatalog.complexityClass,
-      enumCatalog.reductionType,
-      enumCatalog.reductionCost,
-      enumCatalog.solverType,
-      enumCatalog.solverComplexityBucket,
-    ],
+    () => buildFacetOptions(index, vocabulary, selected),
+    [index, vocabulary, selected],
   );
 
   const reachableSet = useMemo(() => {
@@ -355,7 +317,7 @@ export function useCatalogFilters(
     for (const [key, name] of codeToName ?? []) nameToKey.set(name, key);
     const matched = [];
     for (const [name, tags] of index.entries()) {
-      if (!matchesSearchTerm(name, tags, query, nameToKey.get(name))) {
+      if (!matchesSearchTerm(name, tags, query, nameToKey.get(name), vocabulary)) {
         continue;
       }
       if (!matchesSelectedFacets(tags, selected)) {
@@ -372,7 +334,7 @@ export function useCatalogFilters(
       matched.push({ name, tags });
     }
     return matched;
-  }, [index, selected, searchValue, codeToName, reachableSet]);
+  }, [index, selected, searchValue, codeToName, reachableSet, vocabulary]);
 
   return { results, facetOptions, matchedTags: selected };
 }

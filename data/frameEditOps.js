@@ -12,7 +12,7 @@
 
 // SAT3's literal-per-clause cap (VISUALIZATION_TYPE_CONTRACTS.md §3.3, T52/#115's own
 // issue body) -- SAT itself has no cap. "3SAT" is the real backend `problemName` (per
-// data/supplementalTags.js's own header note: code "SAT3" -> problemName "3SAT"), not the
+// Navigation/Batch/allInfo: code "SAT3" -> problemName "3SAT"), not the
 // visualization/solver class-name spelling, so callers check the problem, not the
 // visualization, since the cap is a property of the problem's grammar, not of any one
 // visualization instance.
