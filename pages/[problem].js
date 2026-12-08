@@ -91,8 +91,9 @@ import { COLUMN_MAX_WIDTH, COMPACT_MEDIA, PHONE_MEDIA } from "../components/work
 import { InfoButton } from "../components/workbench/TaggedSelect";
 import Workbench from "../components/workbench/Workbench";
 import { PLAYLISTS } from "../data/playlists";
-import { TAXONOMY } from "../data/taxonomy";
+import { optionLabel } from "../data/taxonomy";
 import { useProblemDetail } from "../hooks/useProblemDetail";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import { buildPlaylistStepQuerySuffix, parseCustomPlaylist } from "../lib/playlistQuery";
 import { REDUX_API_BASE_URL } from "../lib/redux";
 import { openFailureText, openShareLink, shareIdFrom } from "../lib/shortLinks";
@@ -150,15 +151,6 @@ function resolvePlaylist(query) {
 // outlined here, since a detail page has no "matched active filter" concept.
 // #299: then the Decision / Optimization variant, the same chips the card shows.
 const BADGE_FACET_KEYS = ["complexityClass", "problemType", "problemVariant"];
-
-const TAXONOMY_BY_KEY = new Map(TAXONOMY.map((facet) => [facet.key, facet]));
-
-function optionLabel(facetKey, optionKey) {
-  const option = TAXONOMY_BY_KEY.get(facetKey)?.options.find((candidate) => {
-    return candidate.key === optionKey;
-  });
-  return option?.label ?? optionKey;
-}
 
 // T29 (#38): `loading` renders a thin indeterminate bar under NavBar --
 // this page's own longstanding "render just the chrome rather than guessing"
@@ -237,6 +229,8 @@ function NotFound() {
 
 export default function ProblemDetail() {
   const router = useRouter();
+  // #354: tag labels come from the backend's tag vocabulary.
+  const { vocabulary } = useTagVocabulary();
   const { problem: routeProblemName } = router.query;
   // #324: the workbench fills this in (useImperativeHandle) with `link()`, the link to share.
   const shareRef = useRef(null);
@@ -350,7 +344,12 @@ export default function ProblemDetail() {
             <Typography variant="h1" component="h1" sx={{ m: 0, overflowWrap: "anywhere" }}>
               {problem.name}
             </Typography>
-            <InfoButton id="problem-info" card={problemCard(problem)} placement="above" inline />
+            <InfoButton
+              id="problem-info"
+              card={problemCard(problem, vocabulary)}
+              placement="above"
+              inline
+            />
             <Box
               component="ul"
               aria-label="Tags"
@@ -362,7 +361,7 @@ export default function ProblemDetail() {
                     <Chip
                       size="small"
                       variant={`${facetKey}Outlined`}
-                      label={optionLabel(facetKey, optionKey)}
+                      label={optionLabel(vocabulary, facetKey, optionKey)}
                     />
                   </Box>
                 )),

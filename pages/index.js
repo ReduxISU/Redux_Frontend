@@ -141,7 +141,7 @@ import StartupSplash from "../components/StartupSplash";
 import { thinScrollbarSx } from "../components/theme";
 import { useCatalogFilters } from "../hooks/useCatalogFilters";
 import { useCatalogIndex } from "../hooks/useCatalogIndex";
-import { useEnumCatalog } from "../hooks/useEnumCatalog";
+import { useTagVocabulary } from "../hooks/useTagVocabulary";
 import {
   buildCompareQueryValue,
   MAX_COMPARE_PROBLEMS,
@@ -509,13 +509,9 @@ export default function Home({ serverBootId }) {
 
   const { index, completeness, reductionGraphByName, codeToName, loading, error } =
     useCatalogIndex(REDUX_API_BASE_URL);
-  // Live backend enum member names for the six backend-backed sidebar
-  // facets (data/taxonomy.js's buildOptionsFromBackendNames via
-  // useCatalogFilters's buildFacetOptions) -- a separate hook/fetch from
-  // useCatalogIndex above since it hits six different endpoints
-  // (Navigation/ComplexityClasses etc.) that useCatalogIndex has no other
-  // reason to know about.
-  const enumCatalog = useEnumCatalog(REDUX_API_BASE_URL);
+  // #354: the backend's tag vocabulary, the only source of every filter's
+  // values, labels and descriptions (fetched once in pages/_app.js).
+  const { vocabulary, loading: vocabularyLoading } = useTagVocabulary();
   const { results, facetOptions, matchedTags } = useCatalogFilters(index, {
     selected,
     searchValue,
@@ -523,20 +519,19 @@ export default function Home({ serverBootId }) {
     reductionGraph: reductionGraphByName,
     reachabilitySource,
     reachabilityMode,
-    enumCatalog,
+    vocabulary,
   });
 
-  // A shared link or saved selection keeps a backend-only facet's keys (Solver Type) until that
-  // facet's live list arrives; then any key the backend doesn't have is dropped, so no filter
-  // chip names an option that doesn't exist (lib/homeFilters.js's pruneSelection). Adjusted
-  // during render when the options change, React's pattern for state that follows a changed
-  // value (https://react.dev/learn/you-might-not-need-an-effect), not in an effect.
-  // Checked again whenever either changes: the link's filters may be applied before or after
-  // the live lists arrive.
-  const [prunedFor, setPrunedFor] = useState({ options: null, selection: null });
-  if (prunedFor.options !== facetOptions || prunedFor.selection !== selected) {
-    const pruned = pruneSelection(selected, facetOptions);
-    setPrunedFor({ options: facetOptions, selection: pruned });
+  // A shared link or saved selection keeps its keys until the vocabulary arrives; then any key
+  // the backend doesn't have at all is dropped, so no filter chip names a value that doesn't
+  // exist (lib/homeFilters.js's pruneSelection). Adjusted during render when either changes,
+  // React's pattern for state that follows a changed value
+  // (https://react.dev/learn/you-might-not-need-an-effect), not in an effect: the link's
+  // filters may be applied before or after the vocabulary arrives.
+  const [prunedFor, setPrunedFor] = useState({ vocabulary: null, selection: null });
+  if (prunedFor.vocabulary !== vocabulary || prunedFor.selection !== selected) {
+    const pruned = pruneSelection(selected, vocabulary);
+    setPrunedFor({ vocabulary, selection: pruned });
     if (pruned !== selected) setSelected(pruned);
   }
 
@@ -738,6 +733,7 @@ export default function Home({ serverBootId }) {
             onChange={handleFacetChange}
             onClearFilters={handleClearAll}
             loading={loading}
+            vocabularyLoading={vocabularyLoading}
             problemNames={problemNames}
             codeToName={codeToName}
             reachabilitySource={reachabilitySource}
@@ -773,6 +769,7 @@ export default function Home({ serverBootId }) {
                 onChange={handleFacetChange}
                 onClearFilters={handleClearAll}
                 loading={loading}
+                vocabularyLoading={vocabularyLoading}
                 problemNames={problemNames}
                 codeToName={codeToName}
                 reachabilitySource={reachabilitySource}

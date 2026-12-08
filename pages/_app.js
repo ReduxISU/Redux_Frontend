@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import "../styles/globals.css";
 import SiteFooter from "../components/SiteFooter";
 import theme, { THEME_COLOR_SCHEME_STORAGE_KEY, THEME_MODE_STORAGE_KEY } from "../components/theme";
+import { TagVocabularyProvider } from "../hooks/useTagVocabulary";
 import { noteRoute } from "../lib/siteHistory";
 
 // T28 (#37): the Pages Router doesn't inject a viewport meta tag on its own
@@ -29,6 +30,9 @@ import { noteRoute } from "../lib/siteHistory";
 //
 // #327: every page change is noted (lib/siteHistory.js), so the problem page's Back control
 // knows whether going back in history stays on this site.
+//
+// #354: every page reads tag labels, descriptions and filter values from the backend's tag
+// vocabulary, fetched once here (hooks/useTagVocabulary.js).
 export default function App({ Component, pageProps }) {
   const router = useRouter();
   const { asPath, events, isReady } = router;
@@ -55,12 +59,14 @@ export default function App({ Component, pageProps }) {
         {/* #279: every page is titled; a problem page or Compare names its problems (theirs wins). */}
         <title>Redux</title>
       </Head>
-      <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
-        <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
-          <Component {...pageProps} />
+      <TagVocabularyProvider>
+        <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+          <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
+            <Component {...pageProps} />
+          </Box>
+          <SiteFooter />
         </Box>
-        <SiteFooter />
-      </Box>
+      </TagVocabularyProvider>
     </ThemeProvider>
   );
 }
