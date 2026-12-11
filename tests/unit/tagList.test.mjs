@@ -84,6 +84,20 @@ describe("problemInfoTags", () => {
     assert.deepEqual(problemInfoTags({ complexityClass: "BQP" }).complexityClass, ["bqp"]);
   });
 
+  test("reads every complexity class the backend lists (Redux#1109)", () => {
+    const tags = problemInfoTags({
+      complexityClass: "NPHard",
+      complexityClasses: ["NPHard", "APXComplete"],
+    });
+    assert.deepEqual(tags.complexityClass, ["npHard", "apxComplete"]);
+  });
+
+  test("reads the single complexityClass on a backend from before Redux#1109", () => {
+    assert.deepEqual(problemInfoTags({ complexityClass: "NPComplete" }).complexityClass, [
+      "npComplete",
+    ]);
+  });
+
   test("nothing declared is Unclassified, not a crash", () => {
     const tags = problemInfoTags(undefined);
     assert.deepEqual(tags.problemType, ["Unclassified"]);

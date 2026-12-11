@@ -6,7 +6,9 @@
 //
 // Everything comes from the backend: the quantum complexity classes (EQP, BQP) are the
 // problem's own `complexityClass`, like the classical ones. The hand-typed overlay that used to
-// fill them in (data/supplementalTags.js) was removed in #354.
+// fill them in (data/supplementalTags.js) was removed in #354. A problem may declare more than
+// one class (ReduxISU/Redux#1109: NP-Hard and APX-Complete, say), so `complexityClasses` is
+// read as a list like the others, falling back to the single field on an older backend.
 
 import { tagList } from "./tagList";
 import { backendOptionKeys, UNCLASSIFIED } from "./taxonomy";
@@ -20,7 +22,7 @@ import { backendOptionKeys, UNCLASSIFIED } from "./taxonomy";
 export function problemInfoTags(problemInfo = {}) {
   const info = problemInfo ?? {};
   const problemType = backendOptionKeys(tagList(info, "problemTypes", "problemType"));
-  const complexityClass = backendOptionKeys([info.complexityClass]);
+  const complexityClass = backendOptionKeys(tagList(info, "complexityClasses", "complexityClass"));
   return {
     problemType: problemType.length > 0 ? problemType : [UNCLASSIFIED],
     problemVariant: backendOptionKeys(tagList(info, "problemVariants")),
