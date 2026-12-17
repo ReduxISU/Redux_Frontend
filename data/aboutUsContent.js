@@ -63,6 +63,11 @@ export const PUBLICATIONS = [
 export const AWARDS = [
   {
     citation:
+      "2nd Place, Andrija Sevaljevic, 2026 ISU Three Minute Thesis (3MT) Competition.",
+    url: "https://www.isu.edu/3minutethesis/",
+  },
+  {
+    citation:
       "Best Graduate Poster Presentation in Education, Learning & Training, Andrija Sevaljevic, 2026 ISU Research and Creative Works Symposium.",
     url: "https://myemail.constantcontact.com/What-s-Happening-in-CoSE.html?soid=1138359982044&aid=HHJEZevfPfU",
   },
@@ -70,6 +75,11 @@ export const AWARDS = [
     citation:
       "Best Graduate Oral Presentation in Education, Learning & Training, Andrija Sevaljevic, 2026 ISU Research and Creative Works Symposium.",
     url: "https://myemail.constantcontact.com/What-s-Happening-in-CoSE.html?soid=1138359982044&aid=HHJEZevfPfU",
+  },
+  {
+    citation:
+      "Undergraduate Oral Presentation, 2nd Place in Education, Learning & Training, Andrija Sevaljevic, 2025 ISU Research and Creative Works Symposium.",
+    url: "https://www.isu.edu/researchsymposium/",
   },
 ];
 
