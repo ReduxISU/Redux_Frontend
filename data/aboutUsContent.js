@@ -62,8 +62,7 @@ export const PUBLICATIONS = [
 
 export const AWARDS = [
   {
-    citation:
-      "2nd Place, Andrija Sevaljevic, 2026 ISU Three Minute Thesis (3MT) Competition.",
+    citation: "2nd Place, Andrija Sevaljevic, 2026 ISU Three Minute Thesis (3MT) Competition.",
     url: "https://www.isu.edu/3minutethesis/",
   },
   {
