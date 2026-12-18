@@ -144,6 +144,24 @@ describe("verifier", () => {
   });
 });
 
+describe("problem", () => {
+  test("its card credits the default instance only when the problem declares where it came from", () => {
+    const akari = problemCard({
+      name: "Akari",
+      instanceSource: "Shamoji_SMM; https://dailyakari.com/archive/674",
+    });
+    assert.equal(
+      fact(akari, "Default instance from"),
+      "Shamoji_SMM; https://dailyakari.com/archive/674",
+    );
+    const bare = problemCard({ name: "3SAT" });
+    assert.equal(
+      bare.facts.find((f) => f.label === "Default instance from"),
+      undefined,
+    );
+  });
+});
+
 describe("source, code and authors", () => {
   const credits = {
     source: "Karp, Richard M. Reducibility among combinatorial problems. 1972.",

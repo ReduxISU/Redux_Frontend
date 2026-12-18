@@ -404,6 +404,9 @@ function buildProblem(problemCode, info, batches, codeToName) {
     // than assumed away, so the input below it is always a string.
     defaultInstance: problemInfo.defaultInstance || "",
     instanceFormat: problemInfo.instanceFormat || "",
+    // Redux#1128: who the default instance came from. Optional, and absent from /info when a
+    // problem doesn't declare it.
+    instanceSource: problemInfo.instanceSource || "",
     credits: creditsOf(problemInfo),
     solvers: buildSolvers(solversByProblem[problemCode], info),
     visualizations: buildVisualizations(
