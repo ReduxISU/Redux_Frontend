@@ -17,7 +17,8 @@
 // per this instruction.
 //
 // The whole card is a link to the problem's detail page -- but only when the
-// problem is complete. #6 item 4 (2026-08-31) ratifies that an incomplete
+// problem is complete (a solver and a verifier; a visualization is not needed
+// since Dec 2026). #6 item 4 (2026-08-31) ratifies that an incomplete
 // problem's detail page must not be reachable at all, so #16's 2026-08-31
 // comment requires an incomplete card to render as genuinely non-interactive:
 // not a link, not a tab stop, visibly distinct -- not a link that swallows

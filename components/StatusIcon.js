@@ -18,17 +18,14 @@
 // 2026-08-31) -- that gate is unrelated to whether a card draws an icon, so
 // removing the icon doesn't touch it.
 //
-// "Fully catalogued" means at least one declared solver, at least one
-// declared visualization, and a declared verifier. Per data/fixtures.js,
-// solvers and visualizations are arrays but verifier is a single
-// object-or-null -- so this is an array-length check for two fields and a
-// null check for the third, not three interchangeable length checks.
+// "Complete" means at least one declared solver and a declared verifier: enough to run the
+// problem and check an answer. A visualization is not required (changed Dec 2026; #6 item 4
+// first required one too). A problem with nothing to draw still opens, and its page says so in
+// place of the picture, with no Picture menu (components/workbench/Workbench.js). Per
+// data/fixtures.js, solvers is an array but verifier is a single object-or-null -- so this is
+// an array-length check and a null check, not two interchangeable length checks.
 
-/** The one place the completeness rule lives (#6, item 4, 2026-08-31). */
+/** The one place the completeness rule lives (#6, item 4, revised Dec 2026). */
 export function isProblemComplete(problem) {
-  return (
-    (problem.solvers?.length ?? 0) > 0 &&
-    (problem.visualizations?.length ?? 0) > 0 &&
-    problem.verifier != null
-  );
+  return (problem.solvers?.length ?? 0) > 0 && problem.verifier != null;
 }

@@ -29,7 +29,8 @@
 // direct URL, not just hidden from the card grid (TASKLIST.md's T13 entry:
 // "the detail page is not accessible (by URL either)"). So a name that
 // resolves to a real but incomplete problem renders the same not-found
-// state as an unknown name, rather than a half-declared page.
+// state as an unknown name, rather than a half-declared page. Complete means a solver and a
+// verifier; a problem with no visualization still opens and says it has no picture.
 //
 // T29 (#38): a backend error used to fold into that same not-found state
 // (see this file's earlier revision) -- as of this task it doesn't. A

@@ -11,6 +11,9 @@
 // match its tallest row-mate -- the Home mockup shows cards of visibly
 // different heights sitting in the same row, not stretched to match.
 //
+// Dec 2026: one column at every width, requested by the project owner, which supersedes the
+// T28 and #167 column counts below: each card gets the full width of the results column.
+//
 // Column count is a named constant, not a literal repeated across
 // properties, so T28 (#37) -- which owns the narrow-width breakpoints and
 // whether/how this becomes responsive -- has one place to change rather
@@ -63,7 +66,7 @@ import Typography from "@mui/material/Typography";
 import ProblemCatalogCard from "./ProblemCatalogCard";
 import { thinScrollbarSx } from "./theme";
 
-const COLUMN_COUNT_BY_BREAKPOINT = { xs: 1, sm: 2 };
+const COLUMN_COUNT_BY_BREAKPOINT = { xs: 1 };
 const SKELETON_CARD_COUNT = 6;
 
 const gridContainerSx = {

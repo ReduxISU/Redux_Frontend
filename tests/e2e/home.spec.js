@@ -5,9 +5,9 @@
 // across two categories narrow rather than widen, and chips + "Clear all."
 //
 // Also checks the cards' "Visualizations:" row: it names each visualization's
-// picture type (data/taxonomy.js's derivePictureTypeOption), so a card with
-// the green complete check always has at least one there, and a type this
-// site has no label for still shows, as Unclassified.
+// picture type (data/taxonomy.js's derivePictureTypeOption), and a type this
+// site has no label for still shows, as Unclassified. A card needs a solver and
+// a verifier to be a link; a visualization is not required.
 //
 // Every count used below is read off the live page (helpers.js), never
 // written as a literal -- the done-when is explicit that a test asserting a
@@ -121,17 +121,36 @@ test("chips appear for active filters, and Clear all empties everything", async 
   await expect(page.locator("#home-result-count")).toContainText(String(catalogSize));
 });
 
-test("every complete card names at least one visualization picture type", async ({ page }) => {
+test("a problem with a solver and verifier but no visualization is still a link to its page", async ({
+  page,
+}) => {
+  // Every real problem has a visualization today, so this takes 3SAT's away in the catalog.
+  const withoutSat3Pictures = (body) => {
+    for (const [problemCode, names] of Object.entries(body)) {
+      if (names.some((name) => name.startsWith("Sat3"))) {
+        body[problemCode] = names.filter((name) => !name.startsWith("Sat3"));
+      }
+    }
+    return body;
+  };
+  await page.route(/\/api\/redux\/Navigation\/Batch\/allVisualizations(?=\?|$)/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: withoutSat3Pictures(await response.json()) });
+  });
+
   await gotoHomeAndWaitForLoad(page, { expect });
 
-  const completeCards = page.locator('a[id^="problem-card-"]');
-  await expect(completeCards.first()).toBeVisible();
-  const withoutPictureType = await completeCards.evaluateAll((cards) =>
-    cards
-      .filter((card) => !card.querySelector('[id*="-tag-visualizationType-"]'))
-      .map((card) => card.getAttribute("aria-label")),
+  const card = page.locator("a#problem-card-3sat");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("No visualizations");
+  await card.click();
+  await expect(page.getByRole("heading", { level: 1, name: "3SAT" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.locator("#workbench-source-picture")).toContainText(
+    "This problem has no visualization this site can draw yet.",
   );
-  expect(withoutPictureType).toEqual([]);
+  await expect(page.locator("#workbench-source-type-button")).toHaveCount(0);
 });
 
 test("a visualization type the site has no label for still shows, as Unclassified", async ({
