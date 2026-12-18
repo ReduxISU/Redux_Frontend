@@ -6,6 +6,8 @@
 // component"): the same spirit applies to a static content page's own link labels,
 // and it keeps pages/help.js itself to layout, not a list of URLs.
 
+import { API_DOCS_URL } from "../lib/apiDocsUrl";
+
 // Nested one level under "Complexity class" -- its `children` render as a sub-list
 // indented under it.
 export const BACKGROUND_READING_LINKS = [
@@ -37,9 +39,7 @@ export const BACKGROUND_READING_LINKS = [
   },
 ];
 
-export const ACCESS_LINKS = [
-  { label: "RESTful API", url: "https://api.redux.portneuf.cose.isu.edu/swagger/index.html" },
-];
+export const ACCESS_LINKS = [{ label: "RESTful API", url: API_DOCS_URL }];
 
 export const LEARN_MORE_LINKS = [
   { label: "GitHub", url: "https://github.com/ReduxISU/" },

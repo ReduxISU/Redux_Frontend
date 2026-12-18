@@ -4,6 +4,8 @@
 // pages/contribute/index.js. See data/helpContent.js's header for why this lives in
 // its own file rather than as page-local consts.
 
+import { API_DOCS_URL } from "../lib/apiDocsUrl";
+
 export const CONTRIBUTION_STEPS = [
   "Creating a fork of the appropriate repository, front end or back end",
   "Getting Redux running locally for development and testing",
@@ -13,7 +15,7 @@ export const CONTRIBUTION_STEPS = [
 
 export const HELPFUL_LINKS = [
   { label: "GitHub", url: "https://github.com/ReduxISU/" },
-  { label: "Swagger", url: "https://api.redux.portneuf.cose.isu.edu/swagger/index.html" },
+  { label: "Swagger", url: API_DOCS_URL },
 ];
 
 export const TUTORIAL_VIDEO = {

@@ -50,6 +50,8 @@ For local dev and production builds, here's exactly how to set it up:
 
 Docker doesn't use `.env.local` at all — it's passed in as a `-e` flag on `docker run` instead, shown in the Docker section below.
 
+One optional variable, `NEXT_PUBLIC_REDUX_API_DOCS_URL`, sets the Swagger page the Help and Contribute pages link to. Leave it unset to link the production API's docs. It is read at build time, so changing it takes a rebuild (for Docker, `--build-arg NEXT_PUBLIC_REDUX_API_DOCS_URL=<url>` on `docker build`).
+
 **Common mistakes to avoid:**
 
 - The file must be named exactly `.env.local` (not `.env.example.local`, not `.env`) — Next.js only auto-loads specific filenames, and `.env.local` is the one meant for your own machine.
