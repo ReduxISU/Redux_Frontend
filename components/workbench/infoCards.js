@@ -158,6 +158,11 @@ export function problemCard(problem, vocabulary) {
         label: "Output",
         value: overview.outputDescription ?? overview.output ?? NOT_DECLARED,
       },
+      // Redux#1128: credit for the default instance, shown only when the problem declares one
+      // (few do), as Redux_GUI's info popup does.
+      ...(problem.instanceSource
+        ? [{ label: "Default instance from", value: problem.instanceSource, clamp: 3 }]
+        : []),
       ...creditFacts(problem.credits),
     ],
   };
