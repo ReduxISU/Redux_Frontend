@@ -86,6 +86,8 @@ export function describeComputeFailure(error, subject = "instance") {
   const payload = error.payload ?? {};
   const apiError = typeof payload.error === "string" ? payload.error : "";
   const apiDetail = typeof payload.detail === "string" ? payload.detail : "";
+  // What to try instead, when Redux says (e.g. number_too_large, reduction_too_large): shown after the detail.
+  const apiHint = typeof payload.hint === "string" ? payload.hint.trim() : "";
   const expected =
     typeof payload.expected === "string" && payload.expected ? payload.expected : undefined;
 
@@ -147,8 +149,12 @@ export function describeComputeFailure(error, subject = "instance") {
   if (error.status >= 400 && error.status < 500) {
     return {
       headline: `Redux rejected this ${subject}`,
-      detail:
+      detail: [
         apiDetail || apiError || `The backend answered ${error.status} without explaining why.`,
+        apiHint,
+      ]
+        .filter(Boolean)
+        .join(" "),
       expected,
     };
   }
