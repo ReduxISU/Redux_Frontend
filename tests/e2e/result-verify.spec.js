@@ -24,7 +24,8 @@ import { expect, test } from "./fixtures";
 import { gotoProblemDetail, openPanel } from "./helpers";
 
 const PROBLEM = "3SAT";
-const NOT_RUN = "Not run yet. Showing the default picture of the instance.";
+// #386: the Showing line names the problem, and once solved the solver that solved it.
+const NOT_RUN = `${PROBLEM}, not solved yet: the instance before any solver runs`;
 const ANSWER = "(x1:True,x2:False,x3:True)";
 const WRONG = "(x1:False,x2:True,x3:False)";
 const UNREADABLE = "x1 maybe";
@@ -168,7 +169,9 @@ test("Check it in Verify opens the Verify tab with the run's answer and checks i
   const solverName = ((await page.locator("#workbench-solver-value").textContent()) ?? "").trim();
 
   await page.locator("#workbench-run").click();
-  await expect(page.locator("#workbench-showing")).toHaveText(solverName);
+  await expect(page.locator("#workbench-showing")).toHaveText(
+    `${PROBLEM}, solved by ${solverName}`,
+  );
   await openPanel(page, "result", { expect });
   await expect(page.locator("#workbench-result-answer")).toHaveText(ANSWER);
 
@@ -181,7 +184,9 @@ test("Check it in Verify opens the Verify tab with the run's answer and checks i
   // A valid certificate after a Run gets the verdict only: the picture already shows a
   // correct answer.
   await expect(overlayButton(page)).toHaveCount(0);
-  await expect(page.locator("#workbench-showing")).toHaveText(solverName);
+  await expect(page.locator("#workbench-showing")).toHaveText(
+    `${PROBLEM}, solved by ${solverName}`,
+  );
   // The answer is in the box already, so there is no Use the solver's answer until it changes.
   await expect(page.locator("#workbench-verify-use-answer")).toHaveCount(0);
   await certificateBox(page).fill(WRONG);
@@ -212,7 +217,9 @@ test("Check keeps the solved picture and its current step, and a new Run retires
   await check(page, WRONG);
   await expect(verdictRow(page)).toHaveAttribute("data-tone", "err");
   // The solved picture is untouched: same Showing text, same step, still a run picture.
-  await expect(page.locator("#workbench-showing")).toHaveText(solverName);
+  await expect(page.locator("#workbench-showing")).toHaveText(
+    `${PROBLEM}, solved by ${solverName}`,
+  );
   await expect(position).toContainText("Step 2 of 3");
   await expect(page.locator("#workbench-source-picture")).toHaveAttribute(
     "data-picture-kind",

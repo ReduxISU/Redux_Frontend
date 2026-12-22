@@ -20,7 +20,8 @@ import { expect, test } from "./fixtures";
 import { gotoProblemDetail, openInfoCard, openPanel } from "./helpers";
 
 const PROBLEM = "3SAT";
-const NOT_RUN = "Not run yet. Showing the default picture of the instance.";
+// #386: the Showing line names the problem, and once solved the solver that solved it.
+const NOT_RUN = `${PROBLEM}, not solved yet: the instance before any solver runs`;
 const ANSWER = "(x1:True,x2:False,x3:True)";
 
 // `visualize?` (with the `?`) so it never also catches `visualizeReduction`.
@@ -99,7 +100,7 @@ test("after Run, the result is listed under the task bar", async ({ page }) => {
 
   await page.locator("#workbench-run").click();
 
-  await expect(showing).toHaveText(solverName);
+  await expect(showing).toHaveText(`${PROBLEM}, solved by ${solverName}`);
   // #303: done, Solve can't change the answer, so it says so and is inactive.
   await expect(page.locator("#workbench-run")).toHaveText("Solved");
   await expect(page.locator("#workbench-run")).toHaveAttribute("aria-disabled", "true");
@@ -119,7 +120,7 @@ test("editing the instance after a run resets the picture to the base instance",
   const showing = page.locator("#workbench-showing");
 
   await page.locator("#workbench-run").click();
-  await expect(showing).toHaveText(solverName);
+  await expect(showing).toHaveText(`${PROBLEM}, solved by ${solverName}`);
   // The run's picture has steps to play, and opens on its last; the base picture has none.
   await expect(page.locator("#workbench-steps-position")).toContainText("Step 3 of 3");
 
@@ -269,7 +270,7 @@ test("a problem with nothing this site can draw falls back cleanly", async ({ pa
   await expect(page.locator("#workbench-source-picture")).toContainText(
     "This problem has no visualization this site can draw yet.",
   );
-  await expect(page.locator("#workbench-showing")).toHaveText("Not run yet.");
+  await expect(page.locator("#workbench-showing")).toHaveText(`${PROBLEM}, not solved yet`);
   await expect(page.locator("#workbench-source-type-button")).toHaveCount(0);
   await expect(page.locator("#workbench-legend-toggle")).toHaveCount(0);
 
