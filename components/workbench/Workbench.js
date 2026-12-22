@@ -1873,7 +1873,7 @@ export default function Workbench({ problem, shareRef = null }) {
             running: chainRun.isRunning,
             current: chainCurrent,
             solved: chainSolved,
-            solverName: chainResult.chain?.solverName,
+            solverName: chainResult?.chain?.solverName,
           }
         : null,
     solve: {
