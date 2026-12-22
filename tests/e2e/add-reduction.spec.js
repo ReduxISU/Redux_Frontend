@@ -77,3 +77,29 @@ test("a problem in P with no reductions still reaches the entry, and is offered 
   expect(names.some((n) => n.startsWith("3SAT"))).toBe(true);
   expect(names.some((n) => n.startsWith("Single Source Shortest Path Problem"))).toBe(true);
 });
+
+// #389: with nothing to reduce to, the page says so once and never asks for the disabled button.
+test("Reduce on a problem with no reductions says so once, and doesn't say to press Reduce", async ({
+  page,
+}) => {
+  await gotoProblemDetail(page, "DFA Acceptance", { expect });
+  await page.locator("#workbench-mode-reduce").click();
+
+  await expect(page.locator("#workbench-mode-note")).toContainText(
+    "No reductions from DFA Acceptance are declared yet.",
+  );
+  await expect(page.getByText("This is the base picture of your instance.")).toBeVisible();
+  await expect(
+    page.getByText("No reductions from DFA Acceptance are declared yet.").filter({ visible: true }),
+  ).toHaveCount(1);
+  await expect(page.getByText(/Press Reduce/).filter({ visible: true })).toHaveCount(0);
+
+  // No empty pane for a target that doesn't exist.
+  await expect(page.getByText("not built yet").filter({ visible: true })).toHaveCount(0);
+
+  // Solve still says which button animates the picture.
+  await page.locator("#workbench-mode-solve").click();
+  await expect(
+    page.getByText(/^This is the base picture of your instance\. Press Solve/),
+  ).toBeVisible();
+});

@@ -1846,7 +1846,10 @@ export default function Workbench({ problem, shareRef = null }) {
         )}). Solve then solves the ${selectedChain.target} instance at the end and carries its answer back to ${problem.name} one step at a time.`
       : "Chains of reductions need a newer Redux backend. The reductions straight from this problem still work.";
   } else if (reductions.length === 0) {
-    modeNote = `No reductions from ${problem.name} are declared yet.`;
+    // #389: the one place that says it. The Results panel and the pictures leave it to this.
+    modeNote = `No reductions from ${problem.name} are declared yet.${
+      problem.key ? " Contributors can start one with Add a reduction to…" : ""
+    }`;
   } else if (reduceStage === "verify") {
     modeNote = "";
   } else if (reduceStage === "solve") {
@@ -2005,9 +2008,13 @@ export default function Workbench({ problem, shareRef = null }) {
       }
     : null;
 
+  // #389: a problem with no reductions has no target to show, and its Reduce button is disabled, so no
+  // line tells the reader to press it.
+  const nothingToReduce = mode === "reduce" && reductions.length === 0;
+
   // The reduction's target picture (Reduce mode only).
   let target = null;
-  if (mode === "reduce") {
+  if (mode === "reduce" && !nothingToReduce) {
     const targetViz = reduceCurrent
       ? reduceResult.targetVisualization
       : selectedReduction?.targetVisualization;
@@ -2212,7 +2219,9 @@ export default function Workbench({ problem, shareRef = null }) {
     note = {
       text: edits.previewOnly
         ? "This picture has edits that preview here but can't be sent to Run yet for this visualization type."
-        : `This picture has edits that are not in the instance yet. Press ${runLabel} to send them.`,
+        : `This picture has edits that are not in the instance yet.${
+            nothingToReduce ? "" : ` Press ${runLabel} to send them.`
+          }`,
       tone: "warning",
     };
   } else if (instanceError) {
@@ -2257,9 +2266,11 @@ export default function Workbench({ problem, shareRef = null }) {
     };
   } else if (selectedViz) {
     note = {
-      text: `This is the base picture of your instance. Press ${runLabel} to ${
-        mode === "solve" ? "animate the solver" : "build the target"
-      }.`,
+      text: `This is the base picture of your instance.${
+        nothingToReduce
+          ? ""
+          : ` Press ${runLabel} to ${mode === "solve" ? "animate the solver" : "build the target"}.`
+      }`,
       tone: "muted",
     };
   }
@@ -2822,8 +2833,6 @@ export default function Workbench({ problem, shareRef = null }) {
         });
       }
     }
-  } else {
-    resultsEmpty = `No reductions from ${problem.name} are declared yet.`;
   }
 
   // #912: the Reduction View's dropdowns, and what it says while it draws another picture.
