@@ -169,6 +169,7 @@ import {
 import { isRandomizedSolver, MAX_SEED, parseSeed } from "../../lib/runSeed";
 import { frameAtPosition, framePosition, RUN_END } from "../../lib/runSteps";
 import { viewFromLink } from "../../lib/shortLinks";
+import { ARROW, showingText } from "../../lib/showingLine";
 import ComputeStatus from "../detail/ComputeStatus";
 import { GADGET_PALETTE } from "../pictures/gadgetRings";
 import { pictureStateStyle, statesInFrames } from "../pictures/pictureStates";
@@ -200,8 +201,6 @@ import VisualizationPane from "./VisualizationPane";
 
 const ID = "workbench";
 const INSTANCE_URL_DEBOUNCE_MS = 400;
-const NOT_RUN_TEXT = "Not run yet. Showing the default picture of the instance.";
-const ARROW = "→";
 
 // #229 stage 3: drawing a certificate on the picture. #303: until it is supported, "Show where
 // it fails" is not shown at all (it used to show disabled with this reason). Before any Run, Check is meant to draw
@@ -1869,40 +1868,43 @@ export default function Workbench({ problem, shareRef = null }) {
     modeNote = `Reduce solves the instance with ${selectedSolver.name} first, then carries the answer across.`;
   }
 
-  let showing;
-  if (mode === "reduce" && selectedChain && chainRun.isRunning) {
-    showing = `Running the chain ${chainTitle(selectedChain)}.`;
-  } else if (mode === "reduce" && chainCurrent && !chainSolved) {
-    showing = `${chainTitle(selectedChain)}, built`;
-  } else if (mode === "reduce" && chainCurrent) {
-    const solverName = chainResult.chain?.solverName;
-    showing = `${chainTitle(selectedChain)}${solverName ? `, solved by ${solverName}` : ""}`;
-  } else if (!selectedViz && !reduceRun.isRunning && !(mode === "reduce" && reduceCurrent)) {
-    // Nothing to draw: say what ran, without claiming a picture.
-    if (solveRun.isRunning) showing = `Running ${selectedSolver?.name ?? "the solver"}.`;
-    else if (mode === "solve" && solveCurrent) showing = solveResult.solverName;
-    else showing = "Not run yet.";
-  } else if (mode === "solve") {
-    if (solveRun.isRunning || pictureRun.isRunning)
-      showing = `Running ${selectedSolver?.name ?? "the solver"}.`;
-    else if (showingRunPicture) showing = pictureResult.solverName;
-    else if (solveCurrent)
-      showing = `${solveResult.solverName}. The picture shows the instance before solving.`;
-    else showing = NOT_RUN_TEXT;
-  } else if (reduceRun.isRunning) {
-    showing = `Running the reduction to ${selectedReduction?.target ?? "the target"}.`;
-  } else if (reduceCurrent) {
-    showing = `${problem.name} ${ARROW} ${reduceResult.targetName} (${reduceResult.reductionName})`;
-    // #303 stage 2: only once the Solve step has solved the target.
-    if (targetSolveRun.isRunning) showing += `, solving with ${selectedTargetSolver?.name}`;
-    else if (targetSolveCurrent) showing += `, solved by ${targetSolveResult.solverName}`;
-  } else {
-    showing = NOT_RUN_TEXT;
-  }
-  if (instanceError) {
-    // Nothing can be drawn from an unreadable instance, so don't claim a default picture.
-    showing = `The instance has errors. ${showing === NOT_RUN_TEXT ? "Not run yet." : showing}`;
-  }
+  // #386: the Showing line names the problem and the solver that solved it (lib/showingLine.js).
+  const showing = showingText({
+    mode,
+    problemName: problem.name,
+    instanceError: Boolean(instanceError),
+    hasPicture: Boolean(selectedViz),
+    chain:
+      mode === "reduce" && selectedChain
+        ? {
+            title: chainTitle(selectedChain),
+            running: chainRun.isRunning,
+            current: chainCurrent,
+            solved: chainSolved,
+            solverName: chainResult?.chain?.solverName,
+          }
+        : null,
+    solve: {
+      running: solveRun.isRunning,
+      current: solveCurrent,
+      solverName: solveResult?.solverName,
+      selectedSolverName: selectedSolver?.name,
+      pictureRunning: pictureRun.isRunning,
+      showingRunPicture,
+      pictureSolverName: pictureResult?.solverName,
+    },
+    reduce: {
+      running: reduceRun.isRunning,
+      current: reduceCurrent,
+      targetName: reduceResult?.targetName,
+      reductionName: reduceResult?.reductionName,
+      selectedTarget: selectedReduction?.target,
+      targetSolveRunning: targetSolveRun.isRunning,
+      targetSolveCurrent,
+      targetSolverName: targetSolveResult?.solverName,
+      selectedTargetSolverName: selectedTargetSolver?.name,
+    },
+  });
 
   // The source (or only) picture.
   let sourceContent;
