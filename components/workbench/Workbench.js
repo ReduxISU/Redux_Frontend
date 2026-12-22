@@ -176,6 +176,7 @@ import { pictureAnnotations, pictureLegendFrames, pictureRuns } from "../picture
 import { ResultAnswerSlot, SecondarySlots } from "../pictures/secondarySlots";
 import { PictureFullScreen } from "../pictures/zoomControlsSlot";
 import { paletteVars } from "../theme";
+import AddReductionDialog from "./AddReductionDialog";
 import CommandBar from "./CommandBar";
 import DoneButton from "./DoneButton";
 import {
@@ -378,6 +379,11 @@ export default function Workbench({ problem, shareRef = null }) {
     [problem.visualizations],
   );
   const reductions = problem.reductions?.to ?? [];
+  // #384: what "Add a reduction to…" marks as already having a reduction.
+  const existingReductionTargets = useMemo(
+    () => (problem.reductions?.to ?? []).map((r) => r.target),
+    [problem.reductions],
+  );
   const targets = [...new Set(reductions.map((reduction) => reduction.target))];
   // The problems reached only through a chain of 2 to 6 reductions (lib/reductionChain.js),
   // listed in the To dropdown after the direct targets.
@@ -399,6 +405,8 @@ export default function Workbench({ problem, shareRef = null }) {
   // #303: the workspace shows only the picture(s) and the steps: "all" of them, or (stage 2)
   // one of Reduce's two panes alone, "source" or "target"; null when off.
   const [fullScreen, setFullScreen] = useState(null);
+  // #384: the contributors' "Add a reduction to…" dialog.
+  const [addReductionOpen, setAddReductionOpen] = useState(false);
   // #303 (Board G polish): the Gadgets section's element the Reduction View's Gadgets controls
   // render into (../pictures/secondarySlots.js).
   const [gadgetControlsSlot, setGadgetControlsSlot] = useState(null);
@@ -3460,8 +3468,18 @@ export default function Workbench({ problem, shareRef = null }) {
                 }
               : null
           }
+          onAddReduction={problem.key ? () => setAddReductionOpen(true) : null}
           status={status}
         />
+        {problem.key && addReductionOpen && (
+          <AddReductionDialog
+            idPrefix={ID}
+            open={addReductionOpen}
+            onClose={() => setAddReductionOpen(false)}
+            problem={problem}
+            existingTargets={existingReductionTargets}
+          />
+        )}
 
         <Box component="section" aria-label="Results" id={`${ID}-results`}>
           {resultPanel}

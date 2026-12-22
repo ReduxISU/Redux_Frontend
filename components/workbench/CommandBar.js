@@ -325,6 +325,8 @@ function RunButton({ id, label, disabled, done, onRun }) {
  * @param {{value: string, options: Array, onChange: Function}|null} [props.verifier] #303
  *   stage 4: the Verify tab's Verifier dropdown (a dropdown even with one verifier), or
  *   null when it declares none.
+ * @param {(() => void)|null} [props.onAddReduction] #384: opens "Add a reduction to…" for
+ *   contributors; null hides the entry.
  * @param {string} props.runLabel "Solve", "Reduce", "Solve through Clique", "Check", ...
  * @param {boolean} props.runDisabled
  * @param {{label: string, hint: string}|null} [props.runDone] #303: the run is done and pressing
@@ -354,6 +356,7 @@ export default function CommandBar({
   onRun,
   verify,
   chainSolve = null,
+  onAddReduction = null,
   status,
 }) {
   const reducing = task === "reduce" && stepper;
@@ -367,6 +370,43 @@ export default function CommandBar({
       onRun={onRun}
     />
   );
+  // #384: for contributors, apart from the real targets: write a reduction to a problem not in
+  // Reduce to (AddReductionDialog.js). Beside the Reduce button while Reduce builds, and shown even
+  // when the problem has no reductions yet.
+  const addReduction =
+    task === "reduce" && (stage === null || stage === "reduce") && onAddReduction ? (
+      <Box
+        component="button"
+        type="button"
+        id={`${idPrefix}-add-reduction-open`}
+        onClick={onAddReduction}
+        sx={{
+          flex: "none",
+          p: 0,
+          border: 0,
+          background: "none",
+          color: "text.secondary",
+          fontFamily: "inherit",
+          fontSize: "0.875rem",
+          whiteSpace: "nowrap",
+          textDecoration: "underline",
+          textUnderlineOffset: "3px",
+          cursor: "pointer",
+          "&:hover": { color: "text.primary" },
+        }}
+      >
+        Add a reduction to…
+      </Box>
+    ) : null;
+  const withAddReduction = (button) =>
+    addReduction ? (
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+        {addReduction}
+        {button}
+      </Box>
+    ) : (
+      button
+    );
   return (
     <Box
       component="section"
@@ -511,10 +551,10 @@ export default function CommandBar({
             onPick={stepper.onPick}
             busy={stepper.busy}
           />
-          {runButton}
+          {withAddReduction(runButton)}
         </Box>
       )}
-      {task === "reduce" && !reducing && !chainSolve && runButton}
+      {task === "reduce" && !reducing && !chainSolve && withAddReduction(runButton)}
       {task === "reduce" && !reducing && chainSolve && (
         <Box
           id={`${idPrefix}-chain-buttons`}

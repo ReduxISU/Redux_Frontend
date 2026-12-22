@@ -140,6 +140,8 @@ const ALLOWED_ENDPOINTS = new Map([
   ["ProblemProvider/reductionChainPictures", ["GET", "HEAD"]],
   // ReduxISU/Redux#844: Share saves a view too long for a plain link (lib/shortLinks.js).
   ["ShareLinks", ["POST"]],
+  // #384: the starter file (a zip) for a new reduction, from "Add a reduction to…".
+  ["ProblemTemplate/reduction", ["GET", "HEAD"]],
 ]);
 
 /**

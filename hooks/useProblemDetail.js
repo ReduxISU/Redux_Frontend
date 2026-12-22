@@ -377,7 +377,16 @@ function buildProblem(problemCode, info, batches, codeToName) {
 
   return {
     name,
+    // #384: Redux's key for the problem ("SAT3"), which its reduction starter file is named by.
+    key: problemCode,
     slug: slugify(name),
+    // #384: every problem, for "Add a reduction to…" (lib/reductionSuggestions.js): key, display
+    // name and complexity classes, read as the title-row tags are.
+    allProblems: [...codeToName.keys()].map((key) => ({
+      key,
+      name: codeToName.get(key),
+      complexityClass: problemInfoTags(info[key] ?? {}).complexityClass,
+    })),
     oneLiner: problemInfo.problemDefinition ?? "",
     tags,
     overview: {
