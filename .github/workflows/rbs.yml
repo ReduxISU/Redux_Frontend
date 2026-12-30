@@ -5,11 +5,9 @@ on:
   push:
     branches: [main, production]
 
-# `packages: write` is required here even though this repo has no publish step of its own: the
-# reusable ci.yml job in Redux_Build_System requests it (for the future `rbs push`), and a reusable
-# workflow can only narrow the permissions its caller grants, never widen them. Omitting it here
-# doesn't skip publishing — it makes the whole job fail to start (startup_failure) because the
-# called job can't get a permission the caller withheld. See ci.yml's own header comment.
+# `packages: write` is for publish-preview below. The reusable ci.yml job in Redux_Build_System also
+# requests it (for `rbs push`, which this repo doesn't use), and a reusable workflow can only narrow
+# the permissions its caller grants: without it the whole run fails to start (startup_failure).
 permissions:
   contents: read
   pull-requests: write
@@ -25,3 +23,46 @@ jobs:
     secrets: inherit
     with:
       soft: true
+
+  # A push to main puts this frontend on preview.thought.net: the image is published as
+  # ghcr.io/reduxisu/redux_frontend:preview, which that server pulls every 10 minutes. Its backend
+  # comes from ReduxISU/Redux's `preview` branch. Not through `rbs push`, which always moves `latest`,
+  # the tag kept for production.
+  publish-preview:
+    needs: build-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/reduxisu/redux_frontend
+    steps:
+      - uses: actions/checkout@v7
+      # build-test is `soft`: it passes even when a check failed, so read its report instead.
+      - uses: actions/download-artifact@v8
+        with:
+          name: rbs-report
+          path: rbs-report
+      - name: Stop unless every check passed
+        run: |
+          reports=$(find rbs-report -name '*.json')
+          for check in audit format-check lint unit-test build integration-test; do
+            status=$(cat $reports | jq -r --arg c "$check" 'select(.operation == $c) | .status')
+            echo "$check: ${status:-missing}"
+            case "$status" in success | warning) ;; *) failed=1 ;; esac
+          done
+          [ -z "$failed" ] || { echo "::error::Not published to the preview: a check above didn't pass."; exit 1; }
+      - name: Build the image
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:preview" -t "$IMAGE:preview-${GITHUB_SHA::7}" .
+      - name: Publish it as preview, and as preview-<commit> to go back to
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:preview-${GITHUB_SHA::7}"
+          docker push "$IMAGE:preview"
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
