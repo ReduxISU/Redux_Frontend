@@ -144,6 +144,25 @@ test("Compare names its columns by display name, even when its URL uses keys", a
   await expect(page).toHaveTitle("3SAT vs. Clique · Compare · Redux");
 });
 
+// #233: the Solvers section read a field the backend no longer sends, so no running time showed.
+test("Compare shows the selected solver's Big-O", async ({ page, request }) => {
+  const info = await request
+    .get("/api/redux/Navigation/Batch/allInfo")
+    .then((response) => response.json());
+
+  await skipStartupSplash(page);
+  await page.goto("/compare?problems=SAT3,CLIQUE");
+  const column = page.locator("#compare-column-clique");
+  await column.getByRole("button", { name: "Solvers", exact: true }).click({ timeout: 20_000 });
+  const solverName = column.getByRole("heading", { level: 4 });
+  await expect(solverName.first()).toBeVisible({ timeout: 20_000 });
+  const shown = (await solverName.allTextContents()).map((name) => name.trim());
+  const solver = Object.values(info).find((entry) => shown.includes(entry?.solverName));
+  expect(solver, `one of "${shown.join('", "')}" is a solver`).toBeTruthy();
+
+  await expect(column).toContainText(`O(${solver.timeComplexity.Function})`);
+});
+
 test("the Reduction Graph's path finder finds a problem by its key", async ({ page }) => {
   await skipStartupSplash(page);
   await page.goto("/reduction-graph");
