@@ -1915,7 +1915,11 @@ export default function Workbench({ problem, shareRef = null }) {
     sourceContent = {
       kind: "message",
       compact: true,
-      text: "This problem has no visualization this site can draw yet.",
+      // Only say "this site can draw" when Redux has a visualization this site leaves out.
+      text:
+        (problem.visualizations ?? []).length === 0
+          ? "This problem has no visualization yet."
+          : "This problem has no visualization this site can draw yet.",
     };
   } else if (showingRunPicture) {
     const frame = runFrames[currentStep] ?? null;

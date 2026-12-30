@@ -124,7 +124,7 @@ test("chips appear for active filters, and Clear all empties everything", async 
 test("a problem with a solver and verifier but no visualization is still a link to its page", async ({
   page,
 }) => {
-  // Every real problem has a visualization today, so this takes 3SAT's away in the catalog.
+  // Which problems have no visualization changes over time, so this takes 3SAT's away in the catalog.
   const withoutSat3Pictures = (body) => {
     for (const [problemCode, names] of Object.entries(body)) {
       if (names.some((name) => name.startsWith("Sat3"))) {
@@ -148,7 +148,7 @@ test("a problem with a solver and verifier but no visualization is still a link 
     timeout: 20_000,
   });
   await expect(page.locator("#workbench-source-picture")).toContainText(
-    "This problem has no visualization this site can draw yet.",
+    "This problem has no visualization yet.",
   );
   await expect(page.locator("#workbench-source-type-button")).toHaveCount(0);
 });
