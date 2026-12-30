@@ -112,7 +112,6 @@ function buildSolvers(solverClassNames, info) {
       // #354: the backend's running-time group for the solver (ReduxISU/Redux#1103), as an
       // option key, the Solver Complexity filter's own key for it.
       complexityGroup: backendOptionKeys([solverInfo.complexityGroup])[0],
-      bigO: solverInfo.complexity || undefined,
       description: solverInfo.solverDefinition || "",
       solverTypeNames,
       complexityGroupName: solverInfo.complexityGroup ?? null,

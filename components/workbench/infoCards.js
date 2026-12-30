@@ -67,7 +67,8 @@ function tagsFrom(labels) {
   return labels.filter(Boolean).map((label) => ({ key: label, label }));
 }
 
-function bigO(fn) {
+/** A declared running time as a Big-O: "n^2" becomes "O(n^2)", and one already written that way stays. */
+export function bigO(fn) {
   return /^O\(/.test(fn) ? fn : `O(${fn})`;
 }
 

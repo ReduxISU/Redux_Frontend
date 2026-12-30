@@ -91,6 +91,7 @@ import {
 import { useTagVocabulary } from "../../hooks/useTagVocabulary";
 import { REDUX_API_BASE_URL, requestSolvedInstance } from "../../lib/redux";
 import { facetTagSx, thinScrollbarSx } from "../theme";
+import { bigO } from "../workbench/infoCards";
 import ComputeStatus from "./ComputeStatus";
 import SectionShell from "./SectionShell";
 
@@ -476,9 +477,9 @@ export default function SolversSection({
                 </Typography>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                   <ComplexityGroupBadge groupKey={selected.complexityGroup} />
-                  {selected.bigO && (
+                  {selected.timeComplexity && (
                     <Typography variant="mono" sx={{ color: "text.secondary" }}>
-                      {selected.bigO}
+                      {bigO(selected.timeComplexity.function)}
                     </Typography>
                   )}
                 </Box>
