@@ -28,6 +28,8 @@
 // #207: the Packing renderer (Partition, Subset Sum, Knapsack, Bin Packing) after that: the item
 // pool, each container's lines as rows to scale, every step's placement and totals, no text that
 // meets another, and on a phone a drawing as narrow as its box, so its text is not shrunk.
+// ReduxISU/Redux#1014: Change-Making on the same picture: count badges, a piece per coin, the
+// Amount and Coins rows, and the table of the fewest coins for each amount.
 // #217: the Search Tree renderer (backtracking and branch-and-bound runs) last: the tree as each
 // step leaves it, folds, the answer's path, one box for the whole run, opening at fit like every
 // picture, zooming in to readable text on a phone, and stepping that keeps the step in view.
@@ -67,6 +69,11 @@
 // and tentative costs, the trace back to what a cell or a row came from, texts that meet nothing,
 // and on a phone a table at its own size.
 
+import {
+  CHANGE_MAKING_LARGE_PACKING_FRAMES,
+  CHANGE_MAKING_NO_PACKING_FRAMES,
+  CHANGE_MAKING_PACKING_FRAMES,
+} from "./change-making-payloads";
 import {
   LDC_CODE_TREE_FRAMES,
   LDC_ONE_CODE_TREE_FRAMES,
@@ -3647,6 +3654,120 @@ function packingSmallestText(page) {
         px: Number.parseFloat(getComputedStyle(text).fontSize) * scale,
       }))
       .reduce((smallest, text) => (text.px < smallest.px ? text : smallest));
+  });
+}
+
+/** Checks one Change-Making frame: counts and badges, a piece per coin in both rows, and the table. */
+async function expectChangeFrame(page, capture, index) {
+  const frame = capture.frames[index];
+  const { items } = capture.payload;
+  const packing = page.locator(`${PACKING}-packing`);
+  for (const [position, item] of items.entries()) {
+    const drawn = packingItem(page, item.id);
+    const count = frame.counts[position];
+    await expect(drawn).toHaveAttribute("data-state", frame.items[item.id]?.state ?? "Background");
+    await expect(drawn).toHaveAttribute("data-count", String(count));
+    await expect(drawn.locator("[data-badge]")).toHaveText(count > 0 ? [`×${count}`] : []);
+  }
+  const pieces = items.flatMap((item, i) => Array(frame.counts[i]).fill(item.id));
+  for (const [position, id] of ["C1", "C2"].entries()) {
+    const row = packingRows(page, id);
+    await expect(row).toHaveAttribute("data-total", String(frame.totals[position].size));
+    await expect(row).toHaveAttribute("data-state", frame.containers[id]?.state ?? "Background");
+    expect(
+      await row
+        .locator("[data-piece-for]")
+        .evaluateAll((drawn) => drawn.map((piece) => piece.getAttribute("data-piece-for"))),
+    ).toEqual(pieces);
+  }
+  const { best, cur, reads = [], pick, path = [], bad } = frame.table;
+  const cells = await packing
+    .locator("[data-amount]")
+    .evaluateAll((drawn) =>
+      drawn.map((cell) => [
+        cell.dataset.best ?? null,
+        cell.dataset.state,
+        cell.dataset.read ?? null,
+      ]),
+    );
+  expect(cells).toEqual(
+    best.map((fewest, amount) => [
+      fewest === null ? null : fewest === "inf" ? "∞" : String(fewest),
+      amount === bad
+        ? "Rejected"
+        : amount === cur
+          ? "ElementHighlight"
+          : path.includes(amount)
+            ? frame.ok
+              ? "Solution"
+              : "Committed"
+            : "Background",
+      amount === pick ? "pick" : reads.includes(amount) ? "read" : null,
+    ]),
+  );
+}
+
+for (const [key, capture] of Object.entries({
+  yes: CHANGE_MAKING_PACKING_FRAMES,
+  no: CHANGE_MAKING_NO_PACKING_FRAMES,
+})) {
+  test(`Packing: Change-Making's ${key} run draws every step's coins, rows and table`, async ({
+    page,
+  }) => {
+    test.slow();
+    await openPacking(page, capture);
+    const packing = page.locator(`${PACKING}-packing`);
+    // Before Run: the coins, both lines and an empty table.
+    await expect(packing.locator("[data-amount]")).toHaveCount(capture.payload.table.amounts);
+    await expect(packing.locator("[data-best]")).toHaveCount(0);
+    await expect(packing.locator("[data-badge]")).toHaveCount(0);
+    await expect(packing.locator('[data-state]:not([data-state="Background"])')).toHaveCount(0);
+    await expect(packingRows(page, "C1").locator("[data-line-label]")).toHaveText("X = 9");
+    await runToFrame(page, capture, 0);
+    await expectChangeFrame(page, capture, 0);
+    for (let index = 1; index < capture.frames.length; index += 1) {
+      await page.locator("#workbench-steps-next").click();
+      await expect(page.locator(`${CAPTION}-text`)).toHaveText(capture.frames[index].caption);
+      await expectChangeFrame(page, capture, index);
+    }
+    await expect(page.locator(`${CAPTION}-verdict`)).toHaveText(`Verdict: ${key}`);
+    await expect(legendBody(page)).toContainText("Dashed cell (an amount this step reads");
+    await expect(legendBody(page).getByText("Dashed green cell (an amount on the way")).toHaveCount(
+      key === "yes" ? 1 : 0,
+    );
+    await expect(legendBody(page).getByText("∞ (no coins add up to this amount)")).toHaveCount(
+      key === "no" ? 1 : 0,
+    );
+    expect(await drawnCollisions(page, `${PACKING}-svg`)).toEqual([]);
+  });
+}
+
+test("Packing: Change-Making with a large X has no table, and draws equal coins as one piece", async ({
+  page,
+}) => {
+  const capture = CHANGE_MAKING_LARGE_PACKING_FRAMES;
+  await openPacking(page, capture);
+  await runToFrame(page, capture, capture.frames.length - 1);
+  await expect(page.locator(`${PACKING}-packing [data-amount]`)).toHaveCount(0);
+  for (const id of ["C1", "C2"]) {
+    await expect(packingRows(page, id).locator("[data-piece-for]")).toHaveCount(1);
+    await expect(packingRows(page, id).locator("[data-piece-for]")).toContainText("25 ×4,000");
+  }
+  expect(await drawnCollisions(page, `${PACKING}-svg`)).toEqual([]);
+});
+
+for (const width of [320, 390]) {
+  test(`Packing: on a ${width} px phone Change-Making's table fits, every label readable`, async ({
+    page,
+  }) => {
+    const capture = CHANGE_MAKING_PACKING_FRAMES;
+    await page.setViewportSize({ width, height: 900 });
+    await openPacking(page, capture);
+    await runToFrame(page, capture, capture.frames.length - 1);
+    await expect(page.locator(`${PACKING}-zoom`)).toHaveAttribute("data-zoom", "1.00");
+    const smallest = await packingSmallestText(page);
+    expect(smallest.px, `"${smallest.text}"`).toBeGreaterThanOrEqual(PHONE_TEXT_PX);
+    expect(await drawnCollisions(page, `${PACKING}-svg`)).toEqual([]);
   });
 }
 
