@@ -5,7 +5,10 @@
 //   - partition (Partition): two sides, S1 and S2, each needing half the total;
 //   - subsetSum (Subset Sum): one container, Chosen, needing exactly T;
 //   - knapsack (Knapsack): one knapsack, its weights at most W and its values at least V;
-//   - binPacking (Bin Packing): up to K bins, each holding at most C.
+//   - binPacking (Bin Packing): up to K bins, each holding at most C;
+//   - changeMaking (Change-Making, Redux#1014): coins used again and again, each drawn once with
+//     how many are in the change (`counts`), the change held to exactly X and to at most K coins,
+//     and under it the solver's table of the fewest coins for each amount (`table`).
 //
 // The payload holds the items (size, and a knapsack item's value) and the containers with their
 // lines (`target`, `limit`, `atLeast`); each frame holds the states (`items`, `containers`: an id
@@ -38,6 +41,7 @@ import { GadgetRect, useGadgetMarks } from "./gadgetRings";
 import { FAINT_FILTER, groupColors, MONO, nodeLook, TRACE_COLOR } from "./graphPieces";
 import {
   beamTilt,
+  changeSegments,
   formatAmount,
   HEADING_LINE,
   HEADING_SIZE,
@@ -45,6 +49,7 @@ import {
   layoutPacking,
   rowSegments,
   TRACK_HEIGHT,
+  tableCell,
   textWidth,
 } from "./packingLayout";
 import { pictureStateStyle, stateOf } from "./pictureStates";
@@ -53,6 +58,9 @@ import { useBoxWidth } from "./useBoxWidth";
 
 /** The dashed line a row's total is held to, and its dash. */
 const LINE_DASH = "5 4";
+
+/** The ring of a table cell the step reads (Change-Making); the one it keeps has a solid ring. */
+const READ_DASH = "3 2.5";
 
 /** How wide a cut piece must be to hold its » (and the room it keeps for it). */
 const CUT_ROOM = 16;
@@ -88,6 +96,13 @@ function Heading({ id, lines, y }) {
 function assignOf(frame, count) {
   const assign = frame?.assign;
   return Array.isArray(assign) && assign.length === count ? assign : null;
+}
+
+/** The pieces a frame puts in a row: by count for Change-Making's coins, else by container. */
+function piecesOf(row, layout, frame) {
+  return layout.rule === "changeMaking"
+    ? changeSegments(row, layout.items, frame?.counts)
+    : rowSegments(row, layout.items, assignOf(frame, layout.items.length));
 }
 
 /**
@@ -130,6 +145,9 @@ export default function PackingRenderer({
   const assign = assignOf(frame, layout.items.length);
   const totals = Array.isArray(frame?.totals) ? frame.totals : null;
   const containerOf = (item) => (assign ? assign[item.index] : -1);
+  const change = layout.rule === "changeMaking";
+  const countOf = (item) => (change ? (frame?.counts?.[item.index] ?? 0) : 0);
+  const answered = frame?.event === "Done" && frame?.ok === true;
   const groupOf = (item) =>
     layout.grouped && containerOf(item) >= 0 ? containerOf(item) : undefined;
 
@@ -143,7 +161,10 @@ export default function PackingRenderer({
   else if (tracedContainer) {
     near = new Set(
       layout.items
-        .filter((item) => containerOf(item) === tracedContainer.index)
+        // (Both of Change-Making's lines hold every coin in the change.)
+        .filter((item) =>
+          change ? countOf(item) > 0 : containerOf(item) === tracedContainer.index,
+        )
         .map((item) => item.id),
     );
   }
@@ -174,7 +195,9 @@ export default function PackingRenderer({
 
   const containerLabel = (index) => layout.containers[index]?.label ?? `container ${index + 1}`;
   const plain = pictureStateStyle("Background");
-  const label = `${name}: ${plural(layout.items.length, "item")} and ${plural(layout.containers.length, layout.rule === "binPacking" ? "bin" : "container")}.`;
+  const label = change
+    ? `${name}: ${plural(layout.items.length, "coin")}, ${layout.rows.map((row) => `${row.label.toLowerCase()} ${row.sub}`).join(", ")}.`
+    : `${name}: ${plural(layout.items.length, "item")} and ${plural(layout.containers.length, layout.rule === "binPacking" ? "bin" : "container")}.`;
 
   // Partition's beam: the two sides' totals.
   let tilt = 0;
@@ -211,15 +234,22 @@ export default function PackingRenderer({
             const faint = faintItem(item.id);
             const traced = near !== null && !faint;
             const where = containerOf(item);
-            const parts = [`Item ${item.label}`];
-            parts.push(
-              item.value !== null
-                ? `weight ${item.size}, value ${item.value}`
-                : `size ${formatAmount(item.size)}`,
-            );
+            const count = countOf(item);
+            const badge = count > 0 ? `×${count.toLocaleString("en-US")}` : null;
+            const badgeWidth = badge ? textWidth(badge, 11.5) + 10 : 0;
+            const parts = [`${change ? "Coin" : "Item"} ${item.label}`];
+            if (change) parts.push(count > 0 ? `${count} in the change` : "not in the change");
+            else
+              parts.push(
+                item.value !== null
+                  ? `weight ${item.size}, value ${item.value}`
+                  : `size ${formatAmount(item.size)}`,
+              );
             // An item looked at but kept out (a Subset Sum approximation's number that its best
             // sum doesn't use) is not "left out": the run is still deciding.
-            if (assign && where >= 0) parts.push(`in ${containerLabel(where)}`);
+            if (change) {
+              // Said above, with how many.
+            } else if (assign && where >= 0) parts.push(`in ${containerLabel(where)}`);
             else if (assign && state === "ElementHighlight") {
               parts.push(
                 layout.containers.length === 1 ? `not in ${containerLabel(0)}` : "in no container",
@@ -234,6 +264,7 @@ export default function PackingRenderer({
                 data-state={state}
                 data-group={group}
                 data-container={assign ? where : undefined}
+                data-count={change ? count : undefined}
                 data-traced={near ? (faint ? "faint" : "trace") : undefined}
                 aria-label={parts.join(", ")}
                 style={faint ? { filter: FAINT_FILTER } : undefined}
@@ -274,6 +305,32 @@ export default function PackingRenderer({
                 >
                   {item.label}
                 </text>
+                {badge && (
+                  <g data-badge={badge} pointerEvents="none">
+                    <rect
+                      x={item.x + item.width - 10}
+                      y={item.y - 9}
+                      width={badgeWidth}
+                      height={17}
+                      rx={8.5}
+                      fill={paletteVars.text.primary}
+                      stroke={PICTURE_CANVAS}
+                      strokeWidth={1.5}
+                    />
+                    <text
+                      x={item.x + item.width - 10 + badgeWidth / 2}
+                      y={item.y - 0.5}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={PICTURE_CANVAS}
+                      fontFamily={MONO}
+                      fontSize={11.5}
+                      fontWeight={700}
+                    >
+                      {badge}
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}
@@ -284,9 +341,11 @@ export default function PackingRenderer({
             const state = stateOf(frame?.containers, row.container);
             const style = pictureStateStyle(state);
             const stated = state !== "Background";
-            const total = totals?.[row.containerIndex]?.[row.measure];
+            // (Change-Making's Coins row counts coins, which Redux sends as the container's size.)
+            const total =
+              totals?.[row.containerIndex]?.[row.measure === "count" ? "size" : row.measure];
             const verdict = rowVerdict(row, state, total);
-            const pieces = rowSegments(row, layout.items, assign);
+            const pieces = piecesOf(row, layout, frame);
             const faintRow =
               tracedItem !== null
                 ? !pieces.some((piece) => piece.id === tracedItem.id)
@@ -298,7 +357,7 @@ export default function PackingRenderer({
             }
             if (assign) {
               const inside = pieces.map(
-                (piece) => layout.items.find((item) => item.id === piece.id).label,
+                (piece) => piece.text ?? layout.items.find((item) => item.id === piece.id).label,
               );
               parts.push(inside.length ? `holds ${inside.join(", ")}` : "empty");
             }
@@ -410,7 +469,7 @@ export default function PackingRenderer({
                     over ? undefined : groupOf(item),
                   );
                   const traced = tracedItem?.id === item.id;
-                  const text = formatAmount(piece.amount);
+                  const text = piece.text ?? formatAmount(piece.amount);
                   // The piece cut at the track's end keeps room at its end for the » that says so;
                   // one too narrow for it (on a narrow drawing) has the » just past the track.
                   const cut = piece.clipped && piece.width > 0;
@@ -420,7 +479,7 @@ export default function PackingRenderer({
                   const fill = over ? pictureStateStyle("Rejected").line : look.fill;
                   const ink = over ? PICTURE_CANVAS : look.ink;
                   return (
-                    <Fragment key={piece.id}>
+                    <Fragment key={piece.key ?? piece.id}>
                       <g
                         data-piece-for={piece.id}
                         data-over={over ? "true" : undefined}
@@ -536,6 +595,67 @@ export default function PackingRenderer({
             );
           })}
         </g>
+        {layout.table && (
+          <g data-layer="table">
+            <Heading id="table" lines={layout.table.heading} y={layout.table.y} />
+            {layout.table.cells.map((cell) => {
+              const { state, read, text } = tableCell(frame?.table, cell.amount, answered);
+              const look = nodeLook(state);
+              const highlight = pictureStateStyle("ElementHighlight");
+              return (
+                <g
+                  key={cell.amount}
+                  data-amount={cell.amount}
+                  data-state={state}
+                  data-read={read ?? undefined}
+                  data-best={text || undefined}
+                >
+                  <title>
+                    {text === ""
+                      ? `${cell.amount}: not worked out`
+                      : text === "∞"
+                        ? `${cell.amount}: can't be made`
+                        : `${cell.amount}: ${plural(Number(text), "coin")}`}
+                  </title>
+                  <rect
+                    x={cell.x}
+                    y={cell.y}
+                    width={cell.width}
+                    height={cell.height}
+                    rx={4}
+                    fill={look.fill}
+                    stroke={read ? highlight.line : look.line}
+                    strokeWidth={read ? 2.4 : state === "Background" ? 1.1 : look.strokeWidth}
+                    strokeDasharray={read === "read" ? READ_DASH : read ? undefined : look.dash}
+                  />
+                  <text
+                    x={cell.x + cell.width / 2}
+                    y={cell.y + 10.5}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={state === "Background" ? paletteVars.text.secondary : look.ink}
+                    fontFamily={MONO}
+                    fontSize={11.5}
+                  >
+                    {cell.amount}
+                  </text>
+                  <text
+                    x={cell.x + cell.width / 2}
+                    y={cell.y + 25}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={look.ink}
+                    fontFamily={MONO}
+                    fontSize={13}
+                    fontWeight={700}
+                  >
+                    {text}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        )}
         {layout.beam && (
           <g data-beam="" data-tilt={tilt.toFixed(1)} pointerEvents="none">
             <polygon
@@ -577,7 +697,8 @@ export default function PackingRenderer({
 
 /**
  * The Legend's entries for what a Packing picture draws besides states: the line a total is held
- * to and its ✓ / ✗, each side's or bin's color (only those the run uses), and a piece past a limit.
+ * to and its ✓ / ✗, each side's or bin's color (only those the run uses), a piece past a limit,
+ * and Change-Making's count badges and table marks.
  * @returns {Array<{key: string, text: string, swatch: Object}>}
  */
 export function packingAnnotations(payload, frames) {
@@ -616,13 +737,39 @@ export function packingAnnotations(payload, frames) {
       swatch: { kind: "text", text: "✓✗" },
     });
   }
+  if (list.some((frame) => frame.counts?.some((count) => count > 0))) {
+    entries.push({
+      key: "count",
+      text: "×n (how many of that coin are in the change)",
+      swatch: { kind: "text", text: "×2" },
+    });
+  }
+  const ring = pictureStateStyle("ElementHighlight").line;
+  if (list.some((frame) => frame.table?.reads?.length)) {
+    entries.push({
+      key: "read",
+      text: "Dashed cell (an amount this step reads; the solid ring is the one it keeps)",
+      swatch: { kind: "line", color: ring, dash: READ_DASH },
+    });
+  }
+  if (list.some((frame) => frame.table?.path?.length)) {
+    const kept = pictureStateStyle("Committed");
+    entries.push({
+      key: "path",
+      text: "Dashed green cell (an amount on the way back from X)",
+      swatch: { kind: "line", color: kept.line, dash: kept.dash },
+    });
+  }
+  if (list.some((frame) => frame.table?.best?.includes("inf"))) {
+    entries.push({
+      key: "cannot",
+      text: "∞ (no coins add up to this amount)",
+      swatch: { kind: "text", text: "∞" },
+    });
+  }
   const layout = layoutPacking(payload);
   const over = list.some((frame) =>
-    layout.rows.some((row) =>
-      rowSegments(row, layout.items, assignOf(frame, layout.items.length)).some(
-        (piece) => piece.over,
-      ),
-    ),
+    layout.rows.some((row) => piecesOf(row, layout, frame).some((piece) => piece.over)),
   );
   if (over) {
     entries.push({

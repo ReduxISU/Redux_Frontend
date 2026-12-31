@@ -22,6 +22,11 @@
 // a phone it is drawn at its own size, not shrunk to fit: the tracks get shorter, the tiles wrap
 // sooner, a heading too long for the line wraps, and when a row's label and its total can't
 // share a line the rows put the label's note (`needs 5`, `holds 10`) on a line of its own.
+//
+// Change-Making (Redux#1014) reuses its items: each coin is one tile with a count badge, a row
+// draws a piece per coin used, and the solver's table (the fewest coins for each amount) is a
+// strip of cells under the rows, ten amounts to a line, so a line is a decade (five on the
+// narrowest phones).
 
 /** The drawing's width at most (and before the box is measured), at least, and its margin. */
 export const WIDTH = 480;
@@ -51,6 +56,15 @@ export const HEADING_LINE = 16;
 /** A row's scale stops this far past its line when the instance's total would squash it. */
 const SQUASH = 2.5;
 const PAST_LINE = 1.25;
+
+/** Change-Making: the gap a tile leaves for its count badge, and the most pieces a row draws one per coin. */
+const BADGE_GAP = 22;
+const MOST_PIECES = 24;
+
+/** Change-Making's table: the narrowest cell its text fits in, a cell's height, and the gap between cells. */
+const MIN_CELL_WIDTH = 24;
+const CELL_HEIGHT = 36;
+const CELL_GAP = 3;
 
 /** Partition's balance beam: its half-length and how far it tips at most, in degrees. */
 const BEAM = 120;
@@ -94,7 +108,7 @@ function wrapHeading(text, room) {
 
 /**
  * The rows a container is drawn as, one per line it has.
- * @returns {Array<{measure: "size"|"value", kind: "target"|"limit"|"atLeast", line: number,
+ * @returns {Array<{measure: "size"|"value"|"count", kind: "target"|"limit"|"atLeast", line: number,
  *   label: string, sub: string, lineLabel: string}>}
  */
 function containerRows(container, rule, split) {
@@ -103,6 +117,20 @@ function containerRows(container, rule, split) {
   const target = typeof container.target === "number" ? container.target : null;
   const limit = typeof container.limit === "number" ? container.limit : null;
   const atLeast = typeof container.atLeast === "number" ? container.atLeast : null;
+  if (rule === "changeMaking") {
+    // Two lines on the same change: what its coins add up to, and how many there are.
+    const counted = container.measure === "count";
+    const line = (counted ? limit : target) ?? 0;
+    rows.push({
+      measure: counted ? "count" : "size",
+      kind: counted ? "limit" : "target",
+      line,
+      label: name,
+      sub: `${counted ? "at most" : "exactly"} ${formatAmount(line)}`,
+      lineLabel: `${counted ? "K" : "X"} = ${formatAmount(line)}`,
+    });
+    return rows;
+  }
   if (target !== null) {
     const symbol = rule === "partition" ? "half" : "T";
     rows.push({
@@ -152,6 +180,7 @@ function containersHeading(payload, containers) {
   if (rule === "knapsack") return "THE KNAPSACK";
   if (rule === "partition") return "TWO SIDES THAT MUST MATCH";
   if (rule === "subsetSum") return "CHOSEN ITEMS";
+  if (rule === "changeMaking") return "THE CHANGE";
   return "CONTAINERS";
 }
 
@@ -171,7 +200,9 @@ function containersHeading(payload, containers) {
  *     kind: string, line: number, label: string, sub: string, lineLabel: string, y: number,
  *     noteY: number|null, trackY: number, trackWidth: number, trackEnd: number, scale: number,
  *     domain: number, lineX: number, lineLabelX: number}>,
- *   beam: {x: number, y: number, half: number}|null, trackX: number, trackEnd: number}}
+ *   beam: {x: number, y: number, half: number}|null,
+ *   table: {heading: string[], y: number, cells: Array<{amount: number, x: number, y: number,
+ *     width: number, height: number}>}|null, trackX: number, trackEnd: number}}
  */
 export function layoutPacking(payload, width = WIDTH) {
   const drawingWidth = Math.round(Math.min(WIDTH, Math.max(MIN_WIDTH, width || WIDTH)));
@@ -193,33 +224,41 @@ export function layoutPacking(payload, width = WIDTH) {
   const grouped = rule === "partition" || rule === "binPacking";
 
   // The headings, wrapped to the drawing's width.
+  const change = rule === "changeMaking";
   const poolHeading = wrapHeading(
-    rule === "knapsack" ? "ITEMS · (WEIGHT, VALUE)" : "ITEMS",
+    rule === "knapsack"
+      ? "ITEMS · (WEIGHT, VALUE)"
+      : change
+        ? "COINS · EACH CAN BE USED AGAIN AND AGAIN"
+        : "ITEMS",
     trackWidth,
   );
   const heading = wrapHeading(containersHeading(payload, containers), trackWidth);
 
   // The pool: tiles left to right, wrapping at the drawing's edge.
-  const poolTop = 36 + (poolHeading.length - 1) * HEADING_LINE;
+  const poolTop = 36 + (poolHeading.length - 1) * HEADING_LINE + (change ? 6 : 0);
+  const tileGap = change ? BADGE_GAP : TILE_GAP;
   let x = PAD;
   let y = poolTop;
   const tiles = items.map((item) => {
     const width = Math.max(38, Math.ceil(item.label.length * TILE_CHAR + 20));
     if (x > PAD && x + width > drawingWidth - PAD) {
       x = PAD;
-      y += TILE_HEIGHT + TILE_GAP;
+      y += TILE_HEIGHT + (change ? 16 : TILE_GAP);
     }
     const tile = { ...item, x, y, width, height: TILE_HEIGHT };
-    x += width + TILE_GAP;
+    x += width + tileGap;
     return tile;
   });
   const poolBottom = items.length ? y + TILE_HEIGHT : poolTop;
 
   // The rows, with their scales. Rows of the same measure and kind in different containers
   // (Partition's two sides, Bin Packing's bins) share the widest scale.
+  // (Change-Making's coins repeat, so its rows run to their lines.)
   const totals = {
-    size: items.reduce((sum, item) => sum + Math.max(0, item.size), 0),
+    size: change ? 0 : items.reduce((sum, item) => sum + Math.max(0, item.size), 0),
     value: items.reduce((sum, item) => sum + Math.max(0, item.value ?? 0), 0),
+    count: 0,
   };
   const largest = {
     size: Math.max(0, ...items.map((item) => item.size)),
@@ -295,6 +334,27 @@ export function layoutPacking(payload, width = WIDTH) {
     bottom += 90;
   }
 
+  const amounts = change && Number.isInteger(payload?.table?.amounts) ? payload.table.amounts : 0;
+  let table = null;
+  if (amounts > 0) {
+    const tableHeading = wrapHeading("FEWEST COINS FOR EACH AMOUNT", trackWidth);
+    const top = bottom + 14 + (tableHeading.length - 1) * HEADING_LINE + 14;
+    const columns = trackWidth / 10 >= MIN_CELL_WIDTH + CELL_GAP ? 10 : 5;
+    const step = (trackWidth + CELL_GAP) / columns;
+    table = {
+      heading: tableHeading,
+      y: bottom + 14,
+      cells: Array.from({ length: amounts }, (_, amount) => ({
+        amount,
+        x: round(PAD + (amount % columns) * step),
+        y: top + Math.floor(amount / columns) * (CELL_HEIGHT + CELL_GAP),
+        width: round(step - CELL_GAP),
+        height: CELL_HEIGHT,
+      })),
+    };
+    bottom = top + Math.ceil(amounts / columns) * (CELL_HEIGHT + CELL_GAP) + 4;
+  }
+
   return {
     minX: 0,
     minY: 0,
@@ -314,6 +374,7 @@ export function layoutPacking(payload, width = WIDTH) {
     })),
     rows,
     beam,
+    table,
     trackX: TRACK_X,
     trackEnd: TRACK_X + trackWidth,
   };
@@ -362,6 +423,63 @@ export function rowSegments(row, items, assign) {
     });
   }
   return pieces;
+}
+
+/**
+ * The pieces a frame puts in one of Change-Making's rows, end to end in coin order: a piece per
+ * coin used, as long as its value (the Amount row) or as every other (the Coins row). Past
+ * MOST_PIECES coins, the coins of one value are one piece (`25 ×4,000`).
+ * @param {Object} row A row of layoutPacking().
+ * @param {Array} items The layout's items (the coins).
+ * @param {number[]} counts The frame's count per coin.
+ * @returns {Array} As rowSegments(), each with a `key` of its own and the `text` it shows.
+ */
+export function changeSegments(row, items, counts) {
+  if (!Array.isArray(counts)) return [];
+  const used = counts.reduce((sum, count) => sum + count, 0);
+  const pieces = [];
+  let at = 0;
+  for (const item of items) {
+    const count = counts[item.index] ?? 0;
+    const merged = used > MOST_PIECES;
+    const each = row.measure === "count" ? 1 : item.size;
+    for (let n = 0; n < (merged ? Math.min(count, 1) : count); n++) {
+      const x = TRACK_X + at * row.scale;
+      at += merged ? each * count : each;
+      const to = TRACK_X + at * row.scale;
+      pieces.push({
+        id: item.id,
+        key: `${item.id}-${n}`,
+        x: round(Math.min(x, row.trackEnd)),
+        width: round(Math.max(2, Math.min(to, row.trackEnd) - x)),
+        amount: item.size,
+        text: merged && count > 1 ? `${item.label} ×${count.toLocaleString("en-US")}` : item.label,
+        over: row.kind === "limit" && at > row.line,
+        clipped: to > row.trackEnd + 0.01,
+      });
+    }
+  }
+  return pieces;
+}
+
+/**
+ * How one cell of Change-Making's table is drawn at a step, from the frame's annotations.
+ * @param {Object|null} table The frame's `table`.
+ * @param {number} amount The cell's amount.
+ * @param {boolean} answered Whether the frame is a correct Done.
+ * @returns {{state: string, read: "read"|"pick"|null, text: string}} The shared state it takes
+ *   its look from, whether the step read it (`pick`: and kept it), and its text ("" until worked
+ *   out, "∞" when no coins make it).
+ */
+export function tableCell(table, amount, answered) {
+  const best = Array.isArray(table?.best) ? table.best[amount] : null;
+  const text = typeof best === "number" ? String(best) : best === "inf" ? "∞" : "";
+  let state = "Background";
+  if (table?.bad === amount) state = "Rejected";
+  else if (table?.cur === amount) state = "ElementHighlight";
+  else if (table?.path?.includes(amount)) state = answered ? "Solution" : "Committed";
+  const read = table?.pick === amount ? "pick" : table?.reads?.includes(amount) ? "read" : null;
+  return { state, read, text };
 }
 
 /**
