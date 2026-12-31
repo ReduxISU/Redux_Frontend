@@ -1,9 +1,13 @@
 {
   "name": "Redux Frontend Dev Container",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "cacheFrom": "ghcr.io/reduxisu/redux_frontend-devcontainer"
+  },
   "features": {
     "ghcr.io/devcontainers/features/node:1": { "version": "24" },
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": { "moby": false },
+    "./browser-libraries": { "playwright": "1.66.1" },
     "ghcr.io/reduxisu/features/rbs:1": {}
   },
   "appPort": [3000],
