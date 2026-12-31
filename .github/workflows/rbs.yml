@@ -24,12 +24,36 @@ jobs:
     with:
       soft: true
 
+  # build-test runs the first half of the browser tests and this job the second, at the same time
+  # (`shard` in playwright.config.js). It is not `soft`: a failed test here fails the check.
+  # tests/unit/browserTestHalves.test.mjs fails if this job or publish-preview's wait for it goes.
+  browser-tests-2:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            rbs build && rbs integration-test
+            result=$?
+            rbs report --soft > /dev/null
+            exit $result
+          env: |
+            GITHUB_ACTIONS=true
+            BROWSER_TEST_HALF=2
+      - name: Publish report to the job summary
+        if: always()
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "no report.md produced" >> "$GITHUB_STEP_SUMMARY"
+
   # A push to main puts this frontend on preview.thought.net: the image is published as
   # ghcr.io/reduxisu/redux_frontend:preview, which that server pulls every 10 minutes. Its backend
-  # comes from ReduxISU/Redux's `preview` branch. Not through `rbs push`, which always moves `latest`,
+  # comes from ReduxISU/Redux's `production` branch. Not through `rbs push`, which always moves `latest`,
   # the tag kept for production.
   publish-preview:
-    needs: build-test
+    needs: [build-test, browser-tests-2]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
