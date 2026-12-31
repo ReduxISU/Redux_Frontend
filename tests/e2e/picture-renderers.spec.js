@@ -30,6 +30,8 @@
 // meets another, and on a phone a drawing as narrow as its box, so its text is not shrunk.
 // ReduxISU/Redux#1014: Change-Making on the same picture: count badges, a piece per coin, the
 // Amount and Coins rows, and the table of the fewest coins for each amount.
+// ReduxISU/Redux#1059: Maximum-Value Knapsack on it too: a value row with no line, the best set so
+// far beside the one being tried, Branch and Bound's bound, and 64-bit numbers.
 // #217: the Search Tree renderer (backtracking and branch-and-bound runs) last: the tree as each
 // step leaves it, folds, the answer's path, one box for the whole run, opening at fit like every
 // picture, zooming in to readable text on a phone, and stepping that keeps the step in view.
@@ -94,6 +96,12 @@ import {
   SUBSET_SUM_FORMULA_FRAMES,
 } from "./formula-payloads";
 import { drawnCollisions, gotoProblemDetail, openPanel } from "./helpers";
+import {
+  MAX_KNAPSACK_BRANCH_AND_BOUND_FRAMES,
+  MAX_KNAPSACK_BRUTE_FORCE_FRAMES,
+  MAX_KNAPSACK_GREEDY_FRAMES,
+  MAX_KNAPSACK_LARGE_FRAMES,
+} from "./max-knapsack-payloads";
 import {
   EXACT_COVER_CROWDED_NESTED_FRAMES,
   EXACT_COVER_DEEP_NESTED_FRAMES,
@@ -3171,6 +3179,10 @@ const PACKING_CASES = {
   knapsackOver: KNAPSACK_OVER_PACKING_FRAMES,
   binPacking: BIN_PACKING_PACKING_FRAMES,
   binPackingShort: BIN_PACKING_FFD_SHORT_PACKING_FRAMES,
+  maxKnapsack: MAX_KNAPSACK_BRUTE_FORCE_FRAMES,
+  maxKnapsackBound: MAX_KNAPSACK_BRANCH_AND_BOUND_FRAMES,
+  maxKnapsackGreedy: MAX_KNAPSACK_GREEDY_FRAMES,
+  maxKnapsackLarge: MAX_KNAPSACK_LARGE_FRAMES,
 };
 
 /** Sets every visualization's picture type in allInfo, so any problem page asks for frames. */
@@ -3197,15 +3209,19 @@ const packingItem = (page, id) => page.locator(`${PACKING}-packing [data-item-id
 const packingRows = (page, container) =>
   page.locator(`${PACKING}-packing [data-container-id="${container}"]`);
 
-/** The rows each container is drawn as: one per line it has (a knapsack's weight and value). */
-function rowsOf(container) {
+/**
+ * The rows each container is drawn as: one per line it has (a knapsack's weight and value), and
+ * Maximum-Value Knapsack's value, which has no line.
+ */
+function rowsOf(container, rule) {
+  if (rule === "maxValueKnapsack") return ["limit", "most"];
   return ["target", "limit", "atLeast"].filter((key) => typeof container[key] === "number");
 }
 
 /** Frame `index`'s states, placement and totals, checked piece by piece against the picture. */
 async function expectPackingFrame(page, capture, index) {
   const frame = capture.frames[index];
-  const { items, containers } = capture.payload;
+  const { items, containers, rule } = capture.payload;
   for (const [position, item] of items.entries()) {
     const drawn = packingItem(page, item.id);
     await expect(drawn).toHaveAttribute("data-state", frame.items[item.id]?.state ?? "Background");
@@ -3213,12 +3229,15 @@ async function expectPackingFrame(page, capture, index) {
   }
   for (const [position, container] of containers.entries()) {
     const rows = packingRows(page, container.id);
-    await expect(rows).toHaveCount(rowsOf(container).length);
+    await expect(rows).toHaveCount(rowsOf(container, rule).length);
     for (const row of await rows.all()) {
       const measure = await row.getAttribute("data-measure");
       await expect(row).toHaveAttribute(
         "data-state",
-        frame.containers[container.id]?.state ?? "Background",
+        // (A value with no line to meet is never met or missed.)
+        rule === "maxValueKnapsack" && measure === "value"
+          ? "Background"
+          : (frame.containers[container.id]?.state ?? "Background"),
       );
       await expect(row).toHaveAttribute("data-total", String(frame.totals[position][measure]));
       // One piece for each item placed in the container, in instance order.
@@ -3246,7 +3265,10 @@ for (const [key, capture] of Object.entries(PACKING_CASES)) {
     for (const item of payload.items) {
       await expect(packingItem(page, item.id)).toContainText(item.label);
     }
-    const rowCount = payload.containers.reduce((sum, box) => sum + rowsOf(box).length, 0);
+    const rowCount = payload.containers.reduce(
+      (sum, box) => sum + rowsOf(box, payload.rule).length,
+      0,
+    );
     await expect(packing.locator("[data-row-id]")).toHaveCount(rowCount);
     for (const piece of await packing.locator("[data-focusable]").all()) {
       await expect(piece).toHaveAttribute("aria-label", /^(Item |\S)/);
@@ -3654,6 +3676,75 @@ function packingSmallestText(page) {
         px: Number.parseFloat(getComputedStyle(text).fontSize) * scale,
       }))
       .reduce((smallest, text) => (text.px < smallest.px ? text : smallest));
+  });
+}
+
+for (const [key, capture] of Object.entries({
+  "Brute Force": MAX_KNAPSACK_BRUTE_FORCE_FRAMES,
+  "Branch and Bound": MAX_KNAPSACK_BRANCH_AND_BOUND_FRAMES,
+  "Modified Greedy": MAX_KNAPSACK_GREEDY_FRAMES,
+})) {
+  test(`Packing: Maximum-Value Knapsack's ${key} shows the best so far, and its bound, at every step`, async ({
+    page,
+  }) => {
+    test.slow();
+    await openPacking(page, capture);
+    const packing = page.locator(`${PACKING}-packing`);
+    const value = packing.locator('[data-line-kind="most"]');
+    const best = value.locator("[data-best-value]");
+    const bound = value.locator("[data-bound]");
+    await expect(packing.locator("[data-number]")).toHaveText(["#1", "#2", "#3"]);
+    await expect(best).toHaveCount(0);
+    await expect(value.locator("[data-line]")).toHaveCount(0);
+    for (const [index, frame] of capture.frames.entries()) {
+      if (index === 0) await runToFrame(page, capture, 0);
+      else await page.locator("#workbench-steps-next").click();
+      await expect(page.locator(`${CAPTION}-text`)).toHaveText(frame.caption);
+      await expect(best.locator("text")).toHaveText(
+        frame.bestValue === undefined ? [] : [`best so far ${frame.bestValue}`],
+      );
+      await expect(bound.locator("text")).toHaveText(
+        frame.bound === undefined ? [] : [`at most ${frame.bound}`],
+      );
+      // The value has no line, so it is never ticked or crossed.
+      await expect(value.locator("[data-readout]")).toHaveText(String(frame.totals[0].value));
+      if (frame.bestValue > 0) {
+        // The bar is as long as the best is worth, on the scale the pieces are drawn at.
+        const pieces = await value
+          .locator("[data-piece-for] rect")
+          .evaluateAll((drawn) => drawn.map((rect) => rect.getBBox().width));
+        if (pieces.length) {
+          const bar = await value
+            .locator("[data-best-bar]")
+            .evaluate((rect) => rect.getBBox().width);
+          const drawn = pieces.reduce((sum, width) => sum + width, 0);
+          expect(Math.abs(bar / drawn - frame.bestValue / frame.totals[0].value)).toBeLessThan(
+            0.02,
+          );
+        }
+      }
+    }
+    const legend = legendBody(page);
+    await expect(legend).toContainText("Dashed green bar (the most a set that fits");
+    await expect(legend.getByText("Dashed blue line (the most this branch")).toHaveCount(
+      key === "Branch and Bound" ? 1 : 0,
+    );
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`Packing: on a ${width} px phone Maximum-Value Knapsack's 64-bit numbers fit, every label readable`, async ({
+    page,
+  }) => {
+    const capture = MAX_KNAPSACK_LARGE_FRAMES;
+    await page.setViewportSize({ width, height: 900 });
+    await openPacking(page, capture);
+    await runToFrame(page, capture, 1);
+    await expect(packingItem(page, "I2")).toContainText("(≈9.22e18,≈4.61e18)");
+    const smallest = await packingSmallestText(page);
+    expect(smallest.px, `"${smallest.text}"`).toBeGreaterThanOrEqual(PHONE_TEXT_PX);
+    await expectFits(page, `${PACKING}-svg`);
+    expect(await drawnCollisions(page, `${PACKING}-svg`)).toEqual([]);
   });
 }
 

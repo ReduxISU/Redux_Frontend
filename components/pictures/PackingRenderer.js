@@ -47,10 +47,13 @@ import {
   HEADING_SIZE,
   HEADING_SPACING,
   layoutPacking,
+  MARK_SIZE,
+  NUMBER_SIZE,
   rowSegments,
   TRACK_HEIGHT,
   tableCell,
   textWidth,
+  valueMark,
 } from "./packingLayout";
 import { pictureStateStyle, stateOf } from "./pictureStates";
 import { PICTURE_CANVAS } from "./pictureSx";
@@ -58,6 +61,9 @@ import { useBoxWidth } from "./useBoxWidth";
 
 /** The dashed line a row's total is held to, and its dash. */
 const LINE_DASH = "5 4";
+
+/** The mark of Branch and Bound's bound (Maximum-Value Knapsack), and its dash. */
+const BOUND_DASH = "3 3";
 
 /** The ring of a table cell the step reads (Change-Making); the one it keeps has a solid ring. */
 const READ_DASH = "3 2.5";
@@ -98,6 +104,17 @@ function assignOf(frame, count) {
   return Array.isArray(assign) && assign.length === count ? assign : null;
 }
 
+/**
+ * How an item looks: its state's look, or, for one the solver tries now that is also in the best
+ * set so far (Maximum-Value Knapsack), the ring of the first on the fill of the second.
+ */
+function itemLook(state, group, kept) {
+  const look = nodeLook(state, group);
+  if (!kept || state !== "ElementHighlight") return look;
+  const { fill, ink, bold } = nodeLook("Committed");
+  return { ...look, fill, ink, bold };
+}
+
 /** The pieces a frame puts in a row: by count for Change-Making's coins, else by container. */
 function piecesOf(row, layout, frame) {
   return layout.rule === "changeMaking"
@@ -111,6 +128,8 @@ function piecesOf(row, layout, frame) {
  * total misses (a knapsack can be within W but short of V).
  */
 function rowVerdict(row, containerState, total) {
+  // As much value as fits: there is no line to meet.
+  if (row.kind === "most") return null;
   if (containerState === "Covered" || containerState === "Solution") return true;
   if (containerState !== "Rejected" || typeof total !== "number") return null;
   if (row.kind === "limit") return total <= row.line;
@@ -147,6 +166,8 @@ export default function PackingRenderer({
   const containerOf = (item) => (assign ? assign[item.index] : -1);
   const change = layout.rule === "changeMaking";
   const countOf = (item) => (change ? (frame?.counts?.[item.index] ?? 0) : 0);
+  const kept = Array.isArray(frame?.best) ? frame.best : null;
+  const isKept = (item) => kept?.[item.index] === 0;
   const answered = frame?.event === "Done" && frame?.ok === true;
   const groupOf = (item) =>
     layout.grouped && containerOf(item) >= 0 ? containerOf(item) : undefined;
@@ -195,6 +216,8 @@ export default function PackingRenderer({
 
   const containerLabel = (index) => layout.containers[index]?.label ?? `container ${index + 1}`;
   const plain = pictureStateStyle("Background");
+  const bestStyle = pictureStateStyle("Committed");
+  const boundStyle = pictureStateStyle("ElementHighlight");
   const label = change
     ? `${name}: ${plural(layout.items.length, "coin")}, ${layout.rows.map((row) => `${row.label.toLowerCase()} ${row.sub}`).join(", ")}.`
     : `${name}: ${plural(layout.items.length, "item")} and ${plural(layout.containers.length, layout.rule === "binPacking" ? "bin" : "container")}.`;
@@ -230,14 +253,16 @@ export default function PackingRenderer({
           {layout.items.map((item) => {
             const state = stateOf(frame?.items, item.id);
             const group = groupOf(item);
-            const look = nodeLook(state, group);
+            const look = itemLook(state, group, isKept(item));
             const faint = faintItem(item.id);
             const traced = near !== null && !faint;
             const where = containerOf(item);
             const count = countOf(item);
             const badge = count > 0 ? `×${count.toLocaleString("en-US")}` : null;
             const badgeWidth = badge ? textWidth(badge, 11.5) + 10 : 0;
-            const parts = [`${change ? "Coin" : "Item"} ${item.label}`];
+            const parts = [
+              `${change ? "Coin" : "Item"} ${item.number === null ? "" : `${item.number} `}${item.label}`,
+            ];
             if (change) parts.push(count > 0 ? `${count} in the change` : "not in the change");
             else
               parts.push(
@@ -255,6 +280,7 @@ export default function PackingRenderer({
                 layout.containers.length === 1 ? `not in ${containerLabel(0)}` : "in no container",
               );
             } else if (assign) parts.push("left out");
+            if (isKept(item)) parts.push("in the best set so far");
             if (state !== "Background") parts.push(pictureStateStyle(state).legend);
             return (
               // biome-ignore lint/a11y/useSemanticElements: an SVG group can't be a <button>.
@@ -292,8 +318,22 @@ export default function PackingRenderer({
                   rx={7}
                   gap={2.5}
                 />
+                {item.number !== null && (
+                  <text
+                    x={item.x + 9}
+                    y={item.y + item.height / 2}
+                    data-number=""
+                    dominantBaseline="central"
+                    fill={state === "Background" ? paletteVars.text.secondary : look.ink}
+                    fontFamily={MONO}
+                    fontSize={NUMBER_SIZE}
+                    pointerEvents="none"
+                  >
+                    #{item.number}
+                  </text>
+                )}
                 <text
-                  x={item.x + item.width / 2}
+                  x={item.x + (item.width + item.numberWidth) / 2}
                   y={item.y + item.height / 2}
                   textAnchor="middle"
                   dominantBaseline="central"
@@ -303,7 +343,7 @@ export default function PackingRenderer({
                   fontWeight={look.bold ? 700 : 400}
                   pointerEvents="none"
                 >
-                  {item.label}
+                  {item.text}
                 </text>
                 {badge && (
                   <g data-badge={badge} pointerEvents="none">
@@ -338,7 +378,17 @@ export default function PackingRenderer({
         <Heading id="containers" lines={layout.containersHeading} y={layout.containersY} />
         <g data-layer="rows">
           {layout.rows.map((row) => {
-            const state = stateOf(frame?.containers, row.container);
+            // (A "most" row has no line, so the knapsack's state, met or missed, is the Weight row's.)
+            const most = row.kind === "most";
+            const state = most ? "Background" : stateOf(frame?.containers, row.container);
+            const best =
+              most && typeof frame?.bestValue === "number"
+                ? valueMark(row, frame.bestValue, "best so far")
+                : null;
+            const bound =
+              most && typeof frame?.bound === "number"
+                ? valueMark(row, frame.bound, "at most")
+                : null;
             const style = pictureStateStyle(state);
             const stated = state !== "Background";
             // (Change-Making's Coins row counts coins, which Redux sends as the container's size.)
@@ -362,6 +412,8 @@ export default function PackingRenderer({
               parts.push(inside.length ? `holds ${inside.join(", ")}` : "empty");
             }
             if (typeof total === "number") parts.push(`total ${formatAmount(total)}`);
+            if (best) parts.push(best.text);
+            if (bound) parts.push(`${bound.text} from here`);
             if (verdict !== null) parts.push(verdict ? "line met" : "line missed");
             if (stated) parts.push(style.legend);
             const readout =
@@ -460,13 +512,44 @@ export default function PackingRenderer({
                   rx={6}
                   gap={2}
                 />
+                {best && best.x > layout.trackX && (
+                  <rect
+                    data-best-bar=""
+                    x={layout.trackX}
+                    y={row.trackY}
+                    width={best.x - layout.trackX}
+                    height={TRACK_HEIGHT}
+                    rx={6}
+                    fill={bestStyle.fill}
+                    stroke={bestStyle.line}
+                    strokeWidth={2.4}
+                    strokeDasharray={bestStyle.dash}
+                  />
+                )}
+                {best && (
+                  <g data-best-value={frame.bestValue} pointerEvents="none">
+                    <text
+                      x={best.labelX}
+                      y={row.trackY + 48}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={bestStyle.text}
+                      fontFamily={MONO}
+                      fontSize={MARK_SIZE}
+                      fontWeight={700}
+                    >
+                      {best.text}
+                    </text>
+                  </g>
+                )}
                 {pieces.map((piece) => {
                   const item = layout.items.find((candidate) => candidate.id === piece.id);
                   const itemState = stateOf(frame?.items, item.id);
                   const over = piece.over;
-                  const look = nodeLook(
+                  const look = itemLook(
                     over ? "Rejected" : itemState,
                     over ? undefined : groupOf(item),
+                    isKept(item),
                   );
                   const traced = tracedItem?.id === item.id;
                   const text = piece.text ?? formatAmount(piece.amount);
@@ -558,39 +641,72 @@ export default function PackingRenderer({
                     </Fragment>
                   );
                 })}
-                {/* A halo in the canvas color keeps the line readable across the pieces. */}
-                <line
-                  x1={row.lineX}
-                  x2={row.lineX}
-                  y1={row.trackY - 5}
-                  y2={row.trackY + 35}
-                  stroke={PICTURE_CANVAS}
-                  strokeWidth={4.5}
-                  pointerEvents="none"
-                />
-                <line
-                  x1={row.lineX}
-                  x2={row.lineX}
-                  y1={row.trackY - 5}
-                  y2={row.trackY + 35}
-                  data-line={row.line}
-                  stroke={paletteVars.text.primary}
-                  strokeWidth={1.8}
-                  strokeDasharray={LINE_DASH}
-                  pointerEvents="none"
-                />
-                <text
-                  x={row.lineLabelX}
-                  y={row.trackY + 48}
-                  data-line-label={row.lineLabel}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill={paletteVars.text.primary}
-                  fontFamily={MONO}
-                  fontSize={12}
-                >
-                  {row.lineLabel}
-                </text>
+                {row.line !== null && (
+                  <>
+                    {/* A halo in the canvas color keeps the line readable across the pieces. */}
+                    <line
+                      x1={row.lineX}
+                      x2={row.lineX}
+                      y1={row.trackY - 5}
+                      y2={row.trackY + 35}
+                      stroke={PICTURE_CANVAS}
+                      strokeWidth={4.5}
+                      pointerEvents="none"
+                    />
+                    <line
+                      x1={row.lineX}
+                      x2={row.lineX}
+                      y1={row.trackY - 5}
+                      y2={row.trackY + 35}
+                      data-line={row.line}
+                      stroke={paletteVars.text.primary}
+                      strokeWidth={1.8}
+                      strokeDasharray={LINE_DASH}
+                      pointerEvents="none"
+                    />
+                    <text
+                      x={row.lineLabelX}
+                      y={row.trackY + 48}
+                      data-line-label={row.lineLabel}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={paletteVars.text.primary}
+                      fontFamily={MONO}
+                      fontSize={12}
+                    >
+                      {row.lineLabel}
+                    </text>
+                  </>
+                )}
+                {bound && (
+                  <g data-bound={frame.bound} pointerEvents="none">
+                    {[
+                      { stroke: PICTURE_CANVAS, strokeWidth: 5 },
+                      { stroke: boundStyle.line, strokeWidth: 2.4, strokeDasharray: BOUND_DASH },
+                    ].map((line) => (
+                      <line
+                        key={line.stroke}
+                        x1={bound.x}
+                        x2={bound.x}
+                        y1={row.trackY - 5}
+                        y2={row.trackY + 35}
+                        {...line}
+                      />
+                    ))}
+                    <text
+                      x={bound.labelX}
+                      y={row.trackY - 13}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={boundStyle.text}
+                      fontFamily={MONO}
+                      fontSize={MARK_SIZE}
+                      fontWeight={700}
+                    >
+                      {bound.text}
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}
@@ -765,6 +881,21 @@ export function packingAnnotations(payload, frames) {
       key: "cannot",
       text: "∞ (no coins add up to this amount)",
       swatch: { kind: "text", text: "∞" },
+    });
+  }
+  if (list.some((frame) => typeof frame.bestValue === "number")) {
+    const kept = pictureStateStyle("Committed");
+    entries.push({
+      key: "best",
+      text: "Dashed green bar (the most a set that fits has been worth so far)",
+      swatch: { kind: "line", color: kept.line, dash: kept.dash },
+    });
+  }
+  if (list.some((frame) => typeof frame.bound === "number")) {
+    entries.push({
+      key: "bound",
+      text: "Dashed blue line (the most this branch could still be worth)",
+      swatch: { kind: "line", color: ring, dash: BOUND_DASH },
     });
   }
   const layout = layoutPacking(payload);
