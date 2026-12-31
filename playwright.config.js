@@ -29,9 +29,16 @@ import { defineConfig, devices } from "@playwright/test";
 const externalBaseURL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.RBS_BASE_URL;
 const baseURL = externalBaseURL ?? "http://localhost:3000";
 
+// In CI the tests run in two halves, on two machines at once (.github/workflows/rbs.yml): the shared
+// `rbs ci` job runs the first, and the browser-tests-2 job asks for the second. The shared workflow
+// can't be handed a variable, so in CI no BROWSER_TEST_HALF means the first. Anywhere else, all run.
+const inCiRun = process.env.GITHUB_ACTIONS === "true" && !!process.env.RBS_BASE_URL;
+const half = Number(process.env.BROWSER_TEST_HALF ?? (inCiRun ? 1 : 0));
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
+  shard: half ? { current: half, total: 2 } : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: "list",
