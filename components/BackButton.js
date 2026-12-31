@@ -1,6 +1,6 @@
 // components/BackButton.js
 //
-// #327: the problem page's Back control, above its title. When the visitor came from another page
+// #327: the Back control above the title of the problem page and the Privacy Policy. When the visitor came from another page
 // of this site (the problem list, the reduction graph, a playlist, Compare), it goes back in
 // history, so that page comes back as they left it. When they came from outside (a shared link,
 // a bookmark, a new tab), going back would leave the site, so it goes to the problem list

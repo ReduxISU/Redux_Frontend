@@ -60,6 +60,26 @@ for (const [from, link] of [
   });
 }
 
+test("Back on the Privacy Policy returns to the page the visitor came from", async ({ page }) => {
+  await page.goto("/aboutus");
+  await page.locator("#site-footer-privacy-link").click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  const back = page.locator("#privacy-back");
+  await expect(back).toHaveAccessibleName("Back");
+  // The footer's own link, pressed while already here, is not a page to go back to.
+  await page.locator("#site-footer-privacy-link").click();
+  await back.click();
+  await expect(page).toHaveURL(/\/aboutus$/);
+});
+
+test("Back on a Privacy Policy opened directly goes to the main page", async ({ page }) => {
+  await page.goto("/privacy");
+  const back = page.locator("#privacy-back");
+  await expect(back).toHaveAccessibleName("Back to problems");
+  await back.click();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
+});
+
 test("as the policy says, the site sets no cookies and embeds YouTube in its privacy mode", async ({
   page,
   context,

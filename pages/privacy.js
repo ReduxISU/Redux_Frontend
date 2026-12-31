@@ -1,11 +1,13 @@
 // pages/privacy.js
 //
 // The Privacy Policy, linked from the footer of every page (components/SiteFooter.js), the FAQ on
-// the Help page and the Contribute page. The text is data/privacyPolicy.js.
+// the Help page and the Contribute page. The text is data/privacyPolicy.js. As every page links here,
+// a Back control above the title returns to the one the visitor came from (components/BackButton.js).
 
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
+import BackButton from "../components/BackButton";
 import NavBar from "../components/NavBar";
 import RichParagraph from "../components/RichParagraph";
 import { PRIVACY_POLICY, PRIVACY_POLICY_VERSION } from "../data/privacyPolicy";
@@ -28,6 +30,7 @@ export default function PrivacyPage() {
           mx: "auto",
         }}
       >
+        <BackButton id="privacy-back" />
         <Box>
           <Typography variant="h1" component="h1">
             Privacy Policy
