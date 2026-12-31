@@ -54,6 +54,15 @@ test("every request the problem page sends Redux asks for the picture views", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await answerCompute(page);
   await gotoProblemDetail(page, "3SAT", { expect });
+  // The default picture first: Solve calls off a request for it that is still on its way, which
+  // the shared page fixture would report as a failed one.
+  await expect(page.locator("#workbench-source-picture")).toHaveAttribute(
+    "data-picture-type",
+    /./,
+    {
+      timeout: 20_000,
+    },
+  );
   // Solve, then Check its answer in Verify.
   await page.locator(RUN).click();
   await expect(page.locator("#workbench-result-answer")).toHaveText(
