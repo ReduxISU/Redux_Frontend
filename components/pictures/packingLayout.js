@@ -27,6 +27,11 @@
 // draws a piece per coin used, and the solver's table (the fewest coins for each amount) is a
 // strip of cells under the rows, ten amounts to a line, so a line is a decade (five on the
 // narrowest phones).
+//
+// Maximum-Value Knapsack (Redux#1059) has the knapsack's two rows, but its Value row (kind
+// "most") has no line to reach: it shows what the set being looked at is worth, in front of a bar
+// for the best set so far, and Branch and Bound's bound as a mark with its label over the track.
+// Its numbers can be 64-bit; one past what a browser holds exactly is written rounded (≈9.22e18).
 
 /** The drawing's width at most (and before the box is measured), at least, and its margin. */
 export const WIDTH = 480;
@@ -40,6 +45,10 @@ const TRACK_X = PAD;
 const TILE_HEIGHT = 30;
 const TILE_GAP = 8;
 const TILE_CHAR = 8.4;
+
+/** An item's number on its tile (#1), and a "most" row's labels: their text size. */
+export const NUMBER_SIZE = 11.5;
+export const MARK_SIZE = 12;
 
 /** A row: its label line, the track, and the line's label under it. */
 const ROW_HEIGHT = 84;
@@ -66,6 +75,9 @@ const MIN_CELL_WIDTH = 24;
 const CELL_HEIGHT = 36;
 const CELL_GAP = 3;
 
+/** How much lower a "most" row's track sits, for the bound's label over it. */
+const BOUND_LINE = 18;
+
 /** Partition's balance beam: its half-length and how far it tips at most, in degrees. */
 const BEAM = 120;
 const MAX_TILT = 14;
@@ -74,8 +86,14 @@ function round(value) {
   return Math.round(value * 10) / 10;
 }
 
-/** A number as the picture writes it: whole, or to two places (Partition's half can end in .5). */
+/**
+ * A number as the picture writes it: whole, or to two places (Partition's half can end in .5).
+ * One too large for a browser to hold exactly is rounded and says so.
+ */
 export function formatAmount(value) {
+  if (Math.abs(value) > Number.MAX_SAFE_INTEGER) {
+    return `≈${value.toExponential(2).replace("e+", "e")}`;
+  }
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
 }
 
@@ -108,7 +126,8 @@ function wrapHeading(text, room) {
 
 /**
  * The rows a container is drawn as, one per line it has.
- * @returns {Array<{measure: "size"|"value"|"count", kind: "target"|"limit"|"atLeast", line: number,
+ * (A "most" row, Maximum-Value Knapsack's value, has no line.)
+ * @returns {Array<{measure: "size"|"value"|"count", kind: "target"|"limit"|"atLeast"|"most", line: number|null,
  *   label: string, sub: string, lineLabel: string}>}
  */
 function containerRows(container, rule, split) {
@@ -164,7 +183,35 @@ function containerRows(container, rule, split) {
       lineLabel: `V = ${formatAmount(atLeast)}`,
     });
   }
+  if (rule === "maxValueKnapsack") {
+    rows.push({
+      measure: "value",
+      kind: "most",
+      line: null,
+      label: "Value",
+      sub: "as much as fits",
+      lineLabel: "",
+    });
+  }
   return rows;
+}
+
+/**
+ * The most a set within `limit` could be worth if the last item could be cut (the fractional
+ * bound): no set that fits is worth more.
+ */
+function mostReachable(items, limit) {
+  let room = limit;
+  let most = 0;
+  const density = (item) => (item.size > 0 ? item.value / item.size : Number.POSITIVE_INFINITY);
+  for (const item of items
+    .filter((each) => each.value > 0 && each.size <= limit)
+    .sort((a, b) => density(b) - density(a))) {
+    const part = item.size > room ? room / item.size : 1;
+    most += part * item.value;
+    room -= part * item.size;
+  }
+  return most;
 }
 
 /** The heading over the containers, in the instance's own terms. */
@@ -177,7 +224,7 @@ function containersHeading(payload, containers) {
       ? `BINS · CAPACITY ${formatAmount(capacity)}, AT MOST ${bins}`
       : "BINS";
   }
-  if (rule === "knapsack") return "THE KNAPSACK";
+  if (rule === "knapsack" || rule === "maxValueKnapsack") return "THE KNAPSACK";
   if (rule === "partition") return "TWO SIDES THAT MUST MATCH";
   if (rule === "subsetSum") return "CHOSEN ITEMS";
   if (rule === "changeMaking") return "THE CHANGE";
@@ -194,12 +241,12 @@ function containersHeading(payload, containers) {
  *   grouped: boolean, poolHeading: string[], containersHeading: string[], containersY: number,
  *   noteBelow: boolean,
  *   items: Array<{id: string, index: number, label: string, size: number, value: number|null,
- *     x: number, y: number, width: number, height: number}>,
+ *     number: number|null, x: number, y: number, width: number, height: number}>,
  *   containers: Array<{id: string, index: number, label: string}>,
  *   rows: Array<{key: string, container: string, containerIndex: number, measure: string,
- *     kind: string, line: number, label: string, sub: string, lineLabel: string, y: number,
+ *     kind: string, line: number|null, label: string, sub: string, lineLabel: string, y: number,
  *     noteY: number|null, trackY: number, trackWidth: number, trackEnd: number, scale: number,
- *     domain: number, lineX: number, lineLabelX: number}>,
+ *     domain: number, lineX: number|null, lineLabelX: number|null}>,
  *   beam: {x: number, y: number, half: number}|null,
  *   table: {heading: string[], y: number, cells: Array<{amount: number, x: number, y: number,
  *     width: number, height: number}>}|null, trackX: number, trackEnd: number}}
@@ -216,6 +263,8 @@ export function layoutPacking(payload, width = WIDTH) {
       label: String(item.label ?? item.size ?? item.id),
       size: typeof item.size === "number" ? item.size : 0,
       value: typeof item.value === "number" ? item.value : null,
+      // Maximum-Value Knapsack's certificate names items by number, so their tiles show it.
+      number: typeof item.index === "number" ? item.index : null,
     }));
   const containers = (Array.isArray(payload?.containers) ? payload.containers : [])
     .filter((container) => typeof container?.id === "string")
@@ -226,7 +275,7 @@ export function layoutPacking(payload, width = WIDTH) {
   // The headings, wrapped to the drawing's width.
   const change = rule === "changeMaking";
   const poolHeading = wrapHeading(
-    rule === "knapsack"
+    rule === "knapsack" || rule === "maxValueKnapsack"
       ? "ITEMS · (WEIGHT, VALUE)"
       : change
         ? "COINS · EACH CAN BE USED AGAIN AND AGAIN"
@@ -241,12 +290,20 @@ export function layoutPacking(payload, width = WIDTH) {
   let x = PAD;
   let y = poolTop;
   const tiles = items.map((item) => {
-    const width = Math.max(38, Math.ceil(item.label.length * TILE_CHAR + 20));
+    const numberWidth =
+      item.number === null ? 0 : Math.ceil(textWidth(`#${item.number}`, NUMBER_SIZE)) + 6;
+    const widthOf = (label) => Math.max(38, Math.ceil(label.length * TILE_CHAR + 20)) + numberWidth;
+    // A pair of 64-bit numbers can be longer than the drawing is wide; then it is rounded.
+    const text =
+      item.value !== null && widthOf(item.label) > trackWidth
+        ? `(${formatAmount(item.size)},${formatAmount(item.value)})`
+        : item.label;
+    const width = widthOf(text);
     if (x > PAD && x + width > drawingWidth - PAD) {
       x = PAD;
       y += TILE_HEIGHT + (change ? 16 : TILE_GAP);
     }
-    const tile = { ...item, x, y, width, height: TILE_HEIGHT };
+    const tile = { ...item, text, numberWidth, x, y, width, height: TILE_HEIGHT };
     x += width + tileGap;
     return tile;
   });
@@ -268,7 +325,8 @@ export function layoutPacking(payload, width = WIDTH) {
     containerRows(
       container,
       rule,
-      typeof container.limit === "number" && container.atLeast != null,
+      rule === "maxValueKnapsack" ||
+        (typeof container.limit === "number" && container.atLeast != null),
     ).map((row, index) => ({
       ...row,
       container: container.id,
@@ -277,7 +335,11 @@ export function layoutPacking(payload, width = WIDTH) {
     })),
   );
   const domainOf = (row) => {
-    const line = Math.max(row.line, 0);
+    // Nothing that fits is worth more than the fractional bound, so it stands in for the line.
+    const line =
+      row.kind === "most"
+        ? mostReachable(items, containers[row.containerIndex].limit)
+        : Math.max(row.line, 0);
     const total = totals[row.measure];
     if (line > 0 && total > SQUASH * line) {
       return Math.max(line * PAST_LINE, largest[row.measure] * 1.05);
@@ -306,27 +368,29 @@ export function layoutPacking(payload, width = WIDTH) {
     const domain = grouped ? shared.get(`${row.measure}:${row.kind}`) : domainOf(row);
     const scale = trackWidth / domain;
     const top = rowsTop + index * rowHeight;
-    const lineX = TRACK_X + row.line * scale;
+    const lined = row.line !== null;
+    const lineX = TRACK_X + (row.line ?? 0) * scale;
     const halfLabel = textWidth(row.lineLabel, 12) / 2 + 2;
     return {
       ...row,
       key: `${row.container}:${row.index}`,
       y: top,
       noteY: noteBelow ? top + NOTE_LINE : null,
-      trackY: top + 22 + (noteBelow ? NOTE_LINE : 0),
+      trackY: top + 22 + (noteBelow ? NOTE_LINE : 0) + (row.kind === "most" ? BOUND_LINE : 0),
       // A limit's track is the container itself, so it stops at the limit; a target's (or a
       // goal's) runs the whole length, the line marking the number to reach.
       trackWidth: row.kind === "limit" ? Math.min(trackWidth, row.line * scale) : trackWidth,
       trackEnd: TRACK_X + trackWidth,
       scale,
       domain,
-      lineX: round(lineX),
-      lineLabelX: round(
-        Math.min(Math.max(lineX, TRACK_X + halfLabel), TRACK_X + trackWidth - halfLabel),
-      ),
+      lineX: lined ? round(lineX) : null,
+      lineLabelX: lined
+        ? round(Math.min(Math.max(lineX, TRACK_X + halfLabel), TRACK_X + trackWidth - halfLabel))
+        : null,
     };
   });
-  let bottom = rowsTop + rows.length * rowHeight;
+  let bottom =
+    rowsTop + rows.length * rowHeight + (rows.some((row) => row.kind === "most") ? BOUND_LINE : 0);
   let beam = null;
   if (rule === "partition" && containers.length === 2) {
     // The beam's ends keep room for their labels inside the drawing, however narrow it is.
@@ -377,6 +441,22 @@ export function layoutPacking(payload, width = WIDTH) {
     table,
     trackX: TRACK_X,
     trackEnd: TRACK_X + trackWidth,
+  };
+}
+
+/**
+ * Where a "most" row marks an amount (the best value so far, or the bound): how far along the
+ * track it is, and its label's text and center, kept inside the track.
+ * @returns {{x: number, text: string, labelX: number}}
+ */
+export function valueMark(row, amount, words) {
+  const x = Math.min(TRACK_X + Math.max(0, amount) * row.scale, row.trackEnd);
+  const text = `${words} ${formatAmount(amount)}`;
+  const half = textWidth(text, MARK_SIZE) / 2 + 2;
+  return {
+    x: round(x),
+    text,
+    labelX: round(Math.min(Math.max(x, TRACK_X + half), row.trackEnd - half)),
   };
 }
 
