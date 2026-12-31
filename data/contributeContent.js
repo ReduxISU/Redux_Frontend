@@ -20,7 +20,9 @@ export const HELPFUL_LINKS = [
 
 export const TUTORIAL_VIDEO = {
   title: "Redux Setup Tutorial",
-  embedUrl: "https://www.youtube.com/embed/9vTl522tyhU",
+  // YouTube's privacy-enhanced address: no cookies unless the video is played (the Privacy Policy
+  // on the same page says so).
+  embedUrl: "https://www.youtube-nocookie.com/embed/9vTl522tyhU",
 };
 
 export const MAINTAINER_CONTACT_EMAIL = "bodipaul@isu.edu";

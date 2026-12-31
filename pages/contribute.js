@@ -7,6 +7,7 @@
 //
 // Added by direct project-owner instruction. See pages/help.js's header for the
 // "Not in v1" note this supersedes. #354: links to the tag reference (pages/tags.js).
+// The Privacy Policy's text is data/privacyPolicy.js, linkable at /contribute#privacy-policy.
 
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
@@ -15,6 +16,7 @@ import NextLink from "next/link";
 import ContentSection from "../components/ContentSection";
 import ExternalLinkList from "../components/ExternalLinkList";
 import NavBar from "../components/NavBar";
+import RichParagraph from "../components/RichParagraph";
 import {
   CONTRIBUTION_STEPS,
   HELPFUL_LINKS,
@@ -22,6 +24,7 @@ import {
   MAINTAINER_NAME,
   TUTORIAL_VIDEO,
 } from "../data/contributeContent";
+import { PRIVACY_POLICY, PRIVACY_POLICY_VERSION } from "../data/privacyPolicy";
 
 export default function ContributePage() {
   return (
@@ -161,11 +164,13 @@ export default function ContributePage() {
           </Typography>
         </ContentSection>
 
-        <ContentSection title="Privacy Policy">
-          <Typography variant="body1" sx={{ color: "text.secondary" }}>
-            Privacy Policy content will be added here. This section is intended to explain what
-            information is collected, how it is used, and how user privacy is protected.
+        <ContentSection id="privacy-policy" title="Privacy Policy">
+          <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+            {PRIVACY_POLICY_VERSION}
           </Typography>
+          {PRIVACY_POLICY.map(({ key, parts }) => (
+            <RichParagraph key={key} id={`privacy-${key}`} parts={parts} />
+          ))}
         </ContentSection>
       </Box>
     </Box>

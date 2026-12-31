@@ -32,6 +32,8 @@ const SECTION_PADDING = { xs: 2.5, sm: 3 };
  * @param {Object} props
  * @param {string} props.title Section heading text ("Welcome to Redux", "Learn more").
  * @param {React.ReactNode} props.children The section body.
+ * @param {string} [props.id] The section's own id, so a link can go straight to it
+ *   (`/contribute#privacy-policy`). Plain (not collapsible) sections only.
  * @param {boolean} [props.collapsible] Opt into the collapsible, scrollable rendering.
  *   Omitted (or false), this renders exactly as it always has: a plain, always-open
  *   panel with no chevron and no height limit.
@@ -45,6 +47,7 @@ const SECTION_PADDING = { xs: 2.5, sm: 3 };
 export default function ContentSection({
   title,
   children,
+  id,
   collapsible = false,
   sectionKey,
   defaultExpanded = true,
@@ -53,7 +56,7 @@ export default function ContentSection({
 
   if (!collapsible) {
     return (
-      <Paper sx={{ borderRadius: 3, p: SECTION_PADDING }}>
+      <Paper id={id} sx={{ borderRadius: 3, p: SECTION_PADDING, scrollMarginTop: 96 }}>
         <Typography component="h2" variant="h2" sx={{ mb: 2 }}>
           {title}
         </Typography>
