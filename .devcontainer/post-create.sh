@@ -20,15 +20,19 @@ sudo chown "$(id -u):$(id -g)" node_modules .next
 [ -f .env.local ] || cp .env.example .env.local
 npm ci
 
-# Chromium for the integration tests (see TESTING.md, once a suite exists — this currently sits
-# unused since there is no tests/e2e/ yet, but installs cleanly so it's ready when one lands).
+# Chromium for the integration tests (tests/e2e).
 # Guarded like mise above: this also runs in CI via devcontainers/ci, so a download failure must
 # not fail container creation or redden a PR.
 #
 # `sudo -E` on its own is NOT enough: sudoers' secure_path replaces PATH regardless, npx is not
 # found, and the deps quietly never install. Chromium then dies with exit 127 and
 # "error while loading shared libraries: libglib-2.0.so.0" — which looks nothing like the cause.
-if ! sudo -E env "PATH=${PATH}" npx --yes playwright install-deps chromium; then
+#
+# The image already has them (browser-libraries/), and the dry run passes when none is missing. The
+# install is for when Playwright has moved on to other packages since.
+if npx playwright install-deps --dry-run chromium; then
+  echo "playwright system deps: already in the image"
+elif ! sudo -E env "PATH=${PATH}" npx --yes playwright install-deps chromium; then
   echo "warn: playwright system deps failed to install — browser tests will not be able to start"
 fi
 npx playwright install chromium || echo "warn: chromium download failed; 'npm run test:e2e' unavailable"

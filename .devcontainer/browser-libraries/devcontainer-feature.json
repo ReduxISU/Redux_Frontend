@@ -1,0 +1,14 @@
+{
+  "id": "browser-libraries",
+  "version": "1.0.0",
+  "name": "Browser libraries",
+  "description": "The system packages Playwright's Chromium needs, for the browser tests.",
+  "options": {
+    "playwright": {
+      "type": "string",
+      "default": "latest",
+      "description": "The Playwright version whose package list to install."
+    }
+  },
+  "installsAfter": ["ghcr.io/devcontainers/features/node"]
+}
