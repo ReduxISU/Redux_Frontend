@@ -27,9 +27,9 @@ test("the tag reference lists every value the backend has, with its description"
 });
 
 test("the Contribute page links to the tag reference", async ({ page }) => {
-  // The page's embedded tutorial video phones home to youtube.com/api/..., which the fixture
+  // The page's embedded tutorial video phones home to its own /api/..., which the fixture
   // would take for this app's own API; it has nothing to do with this test.
-  await page.route(/youtube\.com|ytimg\.com|googlevideo\.com/, (route) =>
+  await page.route(/youtube(-nocookie)?\.com|ytimg\.com|googlevideo\.com/, (route) =>
     route.fulfill({ status: 204, body: "" }),
   );
   await page.goto("/contribute");

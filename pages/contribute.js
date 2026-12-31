@@ -7,6 +7,7 @@
 //
 // Added by direct project-owner instruction. See pages/help.js's header for the
 // "Not in v1" note this supersedes. #354: links to the tag reference (pages/tags.js).
+// The Privacy Policy has its own page (pages/privacy.js).
 
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
@@ -15,6 +16,7 @@ import NextLink from "next/link";
 import ContentSection from "../components/ContentSection";
 import ExternalLinkList from "../components/ExternalLinkList";
 import NavBar from "../components/NavBar";
+import RichParagraph from "../components/RichParagraph";
 import {
   CONTRIBUTION_STEPS,
   HELPFUL_LINKS,
@@ -162,10 +164,14 @@ export default function ContributePage() {
         </ContentSection>
 
         <ContentSection title="Privacy Policy">
-          <Typography variant="body1" sx={{ color: "text.secondary" }}>
-            Privacy Policy content will be added here. This section is intended to explain what
-            information is collected, how it is used, and how user privacy is protected.
-          </Typography>
+          <RichParagraph
+            id="contribute-privacy"
+            parts={[
+              "What Redux does with what you enter, and what it keeps, is in the ",
+              { label: "Privacy Policy", href: "/privacy" },
+              ".",
+            ]}
+          />
         </ContentSection>
       </Box>
     </Box>

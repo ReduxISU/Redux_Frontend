@@ -9,7 +9,7 @@
 // Added by direct project-owner instruction. CLAUDE.md's "Not in v1" list named Help
 // and Contribute as out of scope for v1 (NavBar.js's chrome links were left disabled
 // for exactly that reason) -- superseded here; NavBar.js's Help link is wired to this
-// route as part of the same change.
+// route as part of the same change. #385: the FAQ (data/helpContent.js), linkable at /help#faq.
 
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
@@ -17,7 +17,8 @@ import Typography from "@mui/material/Typography";
 import ContentSection from "../components/ContentSection";
 import ExternalLinkList from "../components/ExternalLinkList";
 import NavBar from "../components/NavBar";
-import { ACCESS_LINKS, BACKGROUND_READING_LINKS, LEARN_MORE_LINKS } from "../data/helpContent";
+import RichParagraph from "../components/RichParagraph";
+import { ACCESS_LINKS, BACKGROUND_READING_LINKS, FAQ, LEARN_MORE_LINKS } from "../data/helpContent";
 
 // 44px touch targets below md (#179) for links that sit alone in a list item.
 const listLinkSx = {
@@ -97,6 +98,35 @@ export default function HelpPage() {
             Redux based on the concept of complexity classes:
           </Typography>
           <BackgroundReadingList links={BACKGROUND_READING_LINKS} />
+        </ContentSection>
+
+        <ContentSection id="faq" title="Frequently Asked Questions">
+          {FAQ.map(({ key, question, answer }) => (
+            <Box
+              key={key}
+              id={`faq-${key}`}
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 1,
+                scrollMarginTop: 96,
+                "&:not(:last-of-type)": {
+                  pb: 2,
+                  borderBottom: "1px solid",
+                  borderColor: "divider",
+                },
+              }}
+            >
+              <Typography component="h3" variant="body1" sx={{ fontWeight: 700 }}>
+                {question}
+              </Typography>
+              {answer.map((parts, index) => (
+                // A static list: a paragraph's place is its identity.
+                // biome-ignore lint/suspicious/noArrayIndexKey: never reordered
+                <RichParagraph key={index} id={`faq-${key}-${index}`} parts={parts} />
+              ))}
+            </Box>
+          ))}
         </ContentSection>
 
         <ContentSection title="Access Redux Content">
