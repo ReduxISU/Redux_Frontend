@@ -16,7 +16,7 @@
 // components/pictures/registry.js's pictureAnnotations): what it draws that is not a state,
 // such as group colors, order badges or missing edges. Each names its swatch's kind:
 //   fill   {fill, line}       a box like a state's
-//   line   {color, dash?}     a short stroke (an edge kind)
+//   line   {color, dash?, width?} a short stroke (an edge kind)
 //   badge  {text?}            a round badge with a number (or `text`, such as "×2")
 //   text   {text}             a short label drawn as the picture draws it (T, #1, d = 2)
 //   strike {text, sub?}       a label struck through its letters, not its subscript (#270)
@@ -75,7 +75,7 @@ function AnnotationSwatch({ swatch }) {
         x2={21}
         y2={8}
         stroke={swatch.color ?? plain.line}
-        strokeWidth={2.4}
+        strokeWidth={swatch.width ?? 2.4}
         strokeDasharray={swatch.dash}
       />
     );

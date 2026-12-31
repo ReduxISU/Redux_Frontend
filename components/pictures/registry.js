@@ -59,6 +59,7 @@
 import AutomatonRenderer, { automatonAnnotations, automatonRuns } from "./AutomatonRenderer";
 import BipartiteGraphRenderer, { bipartiteAnnotations } from "./BipartiteGraphRenderer";
 import BoardRenderer, { boardAnnotations } from "./BoardRenderer";
+import CircuitRenderer, { circuitAnnotations } from "./CircuitRenderer";
 import CodeTreeRenderer, { codeTreeAnnotations } from "./CodeTreeRenderer";
 import FlowNetworkRenderer, { flowAnnotations } from "./FlowNetworkRenderer";
 import FormulaRenderer, { formulaAnnotations } from "./FormulaRenderer";
@@ -79,6 +80,7 @@ export const PICTURE_RENDERERS = {
   Automaton: AutomatonRenderer,
   BipartiteGraph: BipartiteGraphRenderer,
   Board: BoardRenderer,
+  BooleanCircuit: CircuitRenderer,
   CodeTree: CodeTreeRenderer,
   FlowNetwork: FlowNetworkRenderer,
   Formula: FormulaRenderer,
@@ -100,6 +102,7 @@ const PICTURE_ANNOTATIONS = {
   Automaton: automatonAnnotations,
   BipartiteGraph: bipartiteAnnotations,
   Board: boardAnnotations,
+  BooleanCircuit: circuitAnnotations,
   CodeTree: codeTreeAnnotations,
   FlowNetwork: flowAnnotations,
   Formula: formulaAnnotations,

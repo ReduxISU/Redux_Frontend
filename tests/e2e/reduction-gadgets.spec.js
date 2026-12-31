@@ -20,6 +20,7 @@
 // from each picture type's own captured run (./picture-payloads.js and the others), drawn on both
 // sides of the view.
 
+import { CIRCUIT_DEFAULT_FRAMES } from "./circuit-payloads";
 import { LDC_SMALL_CODE_TREE_FRAMES } from "./code-tree-payloads";
 import { expect, test } from "./fixtures";
 import {
@@ -200,6 +201,7 @@ const PICTURES = {
   Schedule: JOB_SEQUENCING_SMALL_SCHEDULE_FRAMES,
   Table: ILP_TABLE_FRAMES,
   SearchTree: SAT3_SEARCH_TREE_FRAMES,
+  BooleanCircuit: CIRCUIT_DEFAULT_FRAMES,
   CodeTree: LDC_SMALL_CODE_TREE_FRAMES,
   QuantumCircuit: DEUTSCH_JOZSA_QUANTUM_FRAMES,
 };
