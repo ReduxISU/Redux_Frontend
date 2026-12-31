@@ -1,7 +1,7 @@
 // tests/e2e/site-footer.spec.js
 //
 // #303: every page ends in the same footer, the ISU Computer Science logo centered under the
-// page, at every width; the banner no longer carries the logo. The footer is an ordinary block
+// page with a link to the Privacy Policy below it, at every width; the banner no longer carries the logo. The footer is an ordinary block
 // at the end of the page (not fixed or sticky), and on a phone it never makes the page scroll
 // sideways.
 
@@ -28,13 +28,14 @@ for (const width of [1280, 320]) {
       await expect(page.locator("header[data-site-banner]")).toBeVisible();
       await expect(page.locator("header[data-site-banner] img")).toHaveCount(0);
 
-      // Only the logo, one image for the theme shown.
+      // The logo, one image for the theme shown, and the link to the Privacy Policy.
       await expect(footer.locator("img:visible")).toHaveCount(1);
       await expect(footer.locator("img:visible")).toHaveAttribute(
         "alt",
         "Idaho State University, Computer Science",
       );
-      await expect(footer).toHaveText("");
+      await expect(footer).toHaveText("Privacy");
+      await expect(footer.locator("#site-footer-privacy-link")).toHaveAttribute("href", "/privacy");
 
       // An ordinary block: neither fixed nor sticky, at the very end of the page.
       expect(await footer.evaluate((element) => getComputedStyle(element).position)).toBe("static");

@@ -33,7 +33,7 @@ const SECTION_PADDING = { xs: 2.5, sm: 3 };
  * @param {string} props.title Section heading text ("Welcome to Redux", "Learn more").
  * @param {React.ReactNode} props.children The section body.
  * @param {string} [props.id] The section's own id, so a link can go straight to it
- *   (`/contribute#privacy-policy`). Plain (not collapsible) sections only.
+ *   (`/help#faq`). Plain (not collapsible) sections only.
  * @param {boolean} [props.collapsible] Opt into the collapsible, scrollable rendering.
  *   Omitted (or false), this renders exactly as it always has: a plain, always-open
  *   panel with no chevron and no height limit.

@@ -62,7 +62,7 @@ export const FAQ = [
     answer: [
       [
         "Redux doesn't save the instances you run, but a changed instance becomes part of the page's address, so don't enter anything private. If you share a view that is too big for a link, that view is saved for about six months. The ",
-        { label: "Privacy Policy", href: "/contribute#privacy-policy" },
+        { label: "Privacy Policy", href: "/privacy" },
         " has the details.",
       ],
     ],

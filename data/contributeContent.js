@@ -20,8 +20,8 @@ export const HELPFUL_LINKS = [
 
 export const TUTORIAL_VIDEO = {
   title: "Redux Setup Tutorial",
-  // YouTube's privacy-enhanced address: no cookies unless the video is played (the Privacy Policy
-  // on the same page says so).
+  // YouTube's privacy-enhanced address: no cookies unless the video is played (the Privacy Policy,
+  // data/privacyPolicy.js, says so).
   embedUrl: "https://www.youtube-nocookie.com/embed/9vTl522tyhU",
 };
 
