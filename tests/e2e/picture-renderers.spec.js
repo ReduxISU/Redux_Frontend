@@ -77,6 +77,12 @@ import {
   CHANGE_MAKING_PACKING_FRAMES,
 } from "./change-making-payloads";
 import {
+  CIRCUIT_DEFAULT_FRAMES,
+  CIRCUIT_LATE_FRAMES,
+  CIRCUIT_MAJORITY_FRAMES,
+  CIRCUIT_UNSATISFIABLE_FRAMES,
+} from "./circuit-payloads";
+import {
   LDC_CODE_TREE_FRAMES,
   LDC_ONE_CODE_TREE_FRAMES,
   LDC_SMALL_CODE_TREE_FRAMES,
@@ -7892,6 +7898,169 @@ for (const width of [390, 320]) {
   }
 }
 
+// --- #338: the Boolean Circuit renderer (CircuitSAT) --------------------------------------------
+
+const CIRCUIT = "#workbench-source-frames-booleancircuit";
+
+const CIRCUIT_CASES = {
+  default: CIRCUIT_DEFAULT_FRAMES,
+  late: CIRCUIT_LATE_FRAMES,
+  unsatisfiable: CIRCUIT_UNSATISFIABLE_FRAMES,
+  majority: CIRCUIT_MAJORITY_FRAMES,
+};
+
+/** A capture drawn on the 3SAT page, as CI's backend may serve no Boolean Circuit yet. */
+async function openCircuit(page, capture) {
+  await setEveryPictureType(page, "BooleanCircuit");
+  await openPicture(page, "3SAT", capture);
+  await expect(page.locator(`${CIRCUIT}-circuit`)).toBeVisible();
+}
+
+/** Every input's, gate's and connection's state and value, and how each connection is drawn. */
+function drawnCircuit(page) {
+  return page.locator(`${CIRCUIT}-circuit`).evaluate((root) => {
+    const read = (selector, attribute, more) =>
+      Object.fromEntries(
+        [...root.querySelectorAll(selector)].map((piece) => [
+          piece.getAttribute(attribute),
+          [piece.getAttribute("data-state"), piece.getAttribute("data-value"), more(piece)],
+        ]),
+      );
+    return {
+      nodes: read(
+        "[data-node-id]",
+        "data-node-id",
+        (piece) => piece.querySelector("[data-value-text]")?.textContent ?? null,
+      ),
+      edges: read("[data-edge-id]", "data-edge-id", (piece) => {
+        const line = piece.querySelector("path:not([data-gadget-ring])");
+        return line.hasAttribute("stroke-dasharray")
+          ? "dashed"
+          : Number(line.getAttribute("stroke-width")) > 3
+            ? "thick"
+            : "plain";
+      }),
+    };
+  });
+}
+
+function expectedCircuit({ inputs, gates }, frame) {
+  const valueOf = (wire) => {
+    const value = frame?.values[wire];
+    return value === undefined ? null : String(value);
+  };
+  const nodes = {};
+  for (const id of [...inputs, ...gates.map((gate) => gate.name)]) {
+    nodes[id] = [frame?.nodes[id]?.state ?? "Background", valueOf(id), valueOf(id)];
+  }
+  const edges = {};
+  for (const gate of gates) {
+    gate.in.forEach((wire, k) => {
+      const id = `${gate.name}.${k + 1}`;
+      const value = valueOf(wire);
+      const look = value === null ? "plain" : value === "1" ? "thick" : "dashed";
+      edges[id] = [frame?.edges[id]?.state ?? "Background", value, look];
+    });
+  }
+  return { nodes, edges };
+}
+
+for (const [key, capture] of Object.entries(CIRCUIT_CASES)) {
+  test(`Boolean Circuit: the ${key} capture draws the circuit, and every step's values and states`, async ({
+    page,
+  }) => {
+    test.slow();
+    await openCircuit(page, capture);
+    expect(await drawnCircuit(page)).toEqual(expectedCircuit(capture.payload, null));
+    await runToFrame(page, capture, 0);
+    for (const [index, frame] of capture.frames.entries()) {
+      if (index) await page.locator("#workbench-steps-next").click();
+      await expect(page.locator(`${CAPTION}-text`)).toHaveText(frame.caption);
+      expect(await drawnCircuit(page), `step ${index + 1}`).toEqual(
+        expectedCircuit(capture.payload, frame),
+      );
+    }
+    await expect(page.locator(`${CAPTION}-verdict`)).toHaveText(
+      capture.frames.at(-1).ok ? "Verdict: yes" : "Verdict: no",
+    );
+  });
+}
+
+test("Boolean Circuit: pieces say what they are, and pointing at one traces its wires", async ({
+  page,
+}) => {
+  const capture = CIRCUIT_DEFAULT_FRAMES;
+  await openCircuit(page, capture);
+  const piece = (id) => page.locator(`${CIRCUIT}-circuit [data-node-id="${id}"]`);
+  await expect(piece("x1")).toHaveAttribute("aria-label", "Input x1, no value yet");
+  await runToFrame(page, capture, 3);
+  await expect(piece("x1")).toHaveAttribute("aria-label", "Input x1, set to 0");
+  await expect(piece("g3")).toHaveAttribute(
+    "aria-label",
+    "OR gate g3, reads g1 and g2, gives 1, Highlighted (looked at now)",
+  );
+  await expect(page.locator(`${CIRCUIT}-summary`)).toHaveText(
+    "3 of 3 gates evaluated, output g3: 1",
+  );
+  await piece("g1").focus();
+  for (const id of ["x1", "x2", "g1", "g3"]) {
+    await expect(piece(id)).toHaveAttribute("data-traced", "trace");
+  }
+  for (const id of ["x3", "g2"]) await expect(piece(id)).toHaveAttribute("data-traced", "faint");
+});
+
+for (const width of [320, 390, 1280]) {
+  test(`Boolean Circuit: at ${width} px every circuit fits, its text readable and clear of its wires`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width, height: 844 });
+    for (const [key, capture] of Object.entries(CIRCUIT_CASES)) {
+      await openCircuit(page, capture);
+      await runToFrame(page, capture, capture.frames.length - 2);
+      await expectFits(page, `${CIRCUIT}-svg`);
+      const smallest = await page
+        .locator(`${CIRCUIT}-svg`)
+        .evaluate((svg) =>
+          Math.min(
+            ...[...svg.querySelectorAll("text")].map(
+              (text) => Number(text.getAttribute("font-size")) * text.getScreenCTM().a,
+            ),
+          ),
+        );
+      expect(smallest, `${key}'s smallest text`).toBeGreaterThanOrEqual(11);
+      const hidden = await page.locator(`${CIRCUIT}-svg`).evaluate((svg) => {
+        const wires = [...svg.querySelectorAll('[data-layer="wires"] path')];
+        const found = [];
+        for (const text of svg.querySelectorAll("text")) {
+          const box = text.getBoundingClientRect();
+          for (const wire of wires) {
+            const matrix = wire.getScreenCTM();
+            const length = wire.getTotalLength();
+            for (let at = 0; at <= length; at += 1) {
+              const { x, y } = wire.getPointAtLength(at).matrixTransform(matrix);
+              if (x > box.left && x < box.right && y > box.top + 3 && y < box.bottom - 3) {
+                found.push(`${text.textContent} on ${wire.parentElement.dataset.edgeId}`);
+                break;
+              }
+            }
+          }
+        }
+        return found;
+      });
+      expect(hidden, key).toEqual([]);
+    }
+  });
+}
+
+test("Boolean Circuit: the legend says how 1, 0 and a split are drawn", async ({ page }) => {
+  await openCircuit(page, CIRCUIT_MAJORITY_FRAMES);
+  await runToFrame(page, CIRCUIT_MAJORITY_FRAMES, 0);
+  for (const text of ["Wire carrying 1 (True)", "Wire carrying 0 (False)", "one wire splitting"]) {
+    await expect(page.getByText(text, { exact: false }).first()).toBeAttached();
+  }
+});
+
 // --- Every renderer opens at fit -------------------------------------------------------------
 //
 // Each registered picture type (components/pictures/registry.js), drawn from one capture on the
@@ -7903,6 +8072,7 @@ const FIT_CASES = {
   Automaton: DFA_AUTOMATON_FRAMES,
   BipartiteGraph: SET_COVER_BIPARTITE_FRAMES,
   Board: N_QUEENS_CONSTRUCTIVE_BOARD_FRAMES,
+  BooleanCircuit: CIRCUIT_DEFAULT_FRAMES,
   CodeTree: LDC_CODE_TREE_FRAMES,
   FlowNetwork: MIN_CUT_FLOW_FRAMES,
   Geometry: CONVEX_HULL_GEOMETRY_FRAMES,

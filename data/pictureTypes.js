@@ -24,6 +24,10 @@ export const PICTURE_TYPE_INFO = {
     draws: "A grid board with pieces or numbers placed on it.",
     bestFor: "Puzzles played on a grid",
   },
+  BooleanCircuit: {
+    draws: "Inputs on the left, AND, OR and NOT gates, and the output on the right.",
+    bestFor: "Following the values through a circuit gate by gate",
+  },
   CodeTree: {
     draws: "Each symbol with its count, and the code the tree gives it.",
     bestFor: "Seeing why frequent symbols get short codes",
