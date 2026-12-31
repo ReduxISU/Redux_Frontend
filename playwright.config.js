@@ -34,6 +34,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // One worker per core on GitHub's runner (4 on ubuntu-latest): Playwright's own default is half
+  // of them, which left the runner half idle for most of the run. GITHUB_ACTIONS and not CI, as
+  // that is the one Redux_Build_System's workflow passes into the devcontainer. Tests don't share
+  // the compute rate limit, however many run at once: each has an address of its own (fixtures.js).
+  workers: process.env.GITHUB_ACTIONS ? "100%" : undefined,
   reporter: "list",
   use: {
     baseURL,
