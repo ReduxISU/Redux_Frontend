@@ -34,7 +34,7 @@ for (const width of [1280, 320]) {
         "alt",
         "Idaho State University, Computer Science",
       );
-      await expect(footer).toHaveText("Privacy");
+      await expect(footer).toHaveText("Privacy Policy");
       await expect(footer.locator("#site-footer-privacy-link")).toHaveAttribute("href", "/privacy");
 
       // An ordinary block: neither fixed nor sticky, at the very end of the page.

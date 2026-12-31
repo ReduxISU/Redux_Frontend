@@ -4,10 +4,11 @@
 // pages/_app.js renders it after each page, so no page has to remember it, and the banner
 // (NavBar.js) no longer carries the logo. It is an ordinary footer, not fixed or sticky: it
 // sits under the page's content, or at the bottom of the window when the page is short. Under the
-// logo is a small link to the Privacy Policy (pages/privacy.js), so every page has a way to it.
+// logo is the Privacy Policy (pages/privacy.js), so every page has a way to it. It looks like a button so
+// it does not read as part of the logo.
 
 import Box from "@mui/material/Box";
-import Link from "@mui/material/Link";
+import Button from "@mui/material/Button";
 import NextLink from "next/link";
 import { IsuLogo } from "./NavBar";
 
@@ -28,24 +29,24 @@ export default function SiteFooter() {
       }}
     >
       <IsuLogo idPrefix="site-footer" />
-      <Link
+      <Button
         id="site-footer-privacy-link"
         component={NextLink}
         href="/privacy"
-        underline="hover"
+        variant="outlined"
+        color="inherit"
         sx={{
-          color: "text.secondary",
-          fontSize: "0.8125rem",
-          mt: { xs: 0.5, md: 1.5 },
-          px: 1.5,
-          // 44px touch target below md (#179).
-          display: "inline-flex",
-          alignItems: "center",
-          minHeight: { xs: 44, md: "auto" },
+          // The banner's buttons' look (NavBar.js).
+          mt: 2.5,
+          minHeight: 44,
+          px: 1.75,
+          color: "text.primary",
+          borderColor: "border.main",
+          "&:hover": { borderColor: "border.strong", backgroundColor: "action.hover" },
         }}
       >
-        Privacy
-      </Link>
+        Privacy Policy
+      </Button>
     </Box>
   );
 }
